@@ -20,7 +20,8 @@ final class SummaryPanel extends Dialog {
     final Notebook.Sheet sheet;
     final PlanHttp http;
     PlanLogin login;
-    TextView status,title;
+    TextView status;
+    PanelBar top;
     PanelIcon updateButton;
     boolean showAccount,transcriptOpen;
     TextView transcriptToggle,transcriptText;
@@ -57,25 +58,20 @@ final class SummaryPanel extends Dialog {
         super.onCreate(state);
         feed=owner.actions;id=sheet.current;
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);root.setPadding(px(32),px(19),px(32),px(24));
-        LinearLayout top=row(root,112);
-        new PanelIcon(top,px(112),PanelIcon.Mark.BACK,this::dismiss);
-        title=label(sheet.nameOf(id),44,true);title.setPadding(px(24),0,0,0);
-        title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);
-        top.addView(title,new LinearLayout.LayoutParams(0,-1,6));
-        updateButton=new PanelIcon(top,px(112),PanelIcon.Mark.UPDATE,()->{
+        root.setBackgroundColor(Color.WHITE);
+        top=new PanelBar(root,sheet,this::dismiss);
+        updateButton=top.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.UPDATE,()->{
             if(busy||login==null)return;
             if(!PlanLogin.signedIn(login.vault.current()))accounts();
             else if(!feed.enabled(id))feed.unpause(id);
             else feed.refresh(id);
         });
-        new PanelIcon(top,px(112),PanelIcon.Mark.MORE,this::options);
-        View rule=new View(getContext());rule.setBackgroundColor(Color.BLACK);root.addView(rule,-1,px(3));
+        top.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.MORE,this::options);
         scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
-        thread.setOrientation(LinearLayout.VERTICAL);thread.setPadding(px(20),0,px(20),0);scroll.addView(thread);
+        thread.setOrientation(LinearLayout.VERTICAL);thread.setPadding(px(52),0,px(52),0);scroll.addView(thread);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout base=row(root,108);
-        status=label("",29,false);status.setPadding(px(24),0,px(24),0);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
+        status=label("",29,false);status.setPadding(px(56),0,px(56),0);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
         status.setOnClickListener(v->{if(owner.wifi.warning())owner.wifi.settings();});
         setContentView(root);
         feed.listener=()->{if(!disposed)render(false);};
@@ -120,24 +116,33 @@ final class SummaryPanel extends Dialog {
             }).show();
     }
     String text(){return feed.markdown(id);}
+    Dialog preview;
     void archive(boolean history){
         String title=sheet.nameOf(id)+(history?" - History":"");
         String md=history?feed.historyMarkdown(id):text();
+        Dialog reader=new Dialog(owner,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        preview=reader;
+        LinearLayout root=new LinearLayout(reader.getContext());
+        root.setBackgroundColor(Color.WHITE);root.setOrientation(LinearLayout.VERTICAL);
+        PanelBar header=new PanelBar(root,sheet,reader::dismiss);
+        header.heading(history?"History":"Markdown");
+        header.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.COPY,()->{
+            owner.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title,md));
+            Toast.makeText(owner,"Markdown copied",Toast.LENGTH_SHORT).show();
+        });
+        header.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.SAVE,()->owner.exportActions(title,md));
         ScrollView sc=new ScrollView(getContext());
+        root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         TextView raw=label("",31,false);
         raw.setText(Markdown.render(md,px(31)));raw.setLineSpacing(px(5),1);
-        raw.setPadding(px(42),px(30),px(42),px(30));raw.setTypeface(Typeface.DEFAULT);
+        raw.setPadding(px(64),px(42),px(64),px(42));raw.setTypeface(Typeface.DEFAULT);
         raw.setTextIsSelectable(true);sc.addView(raw);
-        new AlertDialog.Builder(getContext()).setTitle(title+".md").setView(sc)
-            .setNegativeButton("Close",null)
-            .setNeutralButton("Copy",(d,w)->{
-                owner.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
-                    ClipData.newPlainText(title,md));status.setText("Copied");
-            }).setPositiveButton("Save .md",(d,w)->owner.exportActions(title,md)).show();
+        reader.setContentView(root);reader.show();
     }
     @Override public void dismiss(){
         if(!disposed){
             disposed=true;
+            if(preview!=null)preview.dismiss();
             if(feed!=null)feed.listener=null;
             http.close();if(login!=null)login.cancel();
         }
@@ -156,8 +161,8 @@ final class SummaryPanel extends Dialog {
         thread.addView(v,-1,-2);return v;
     }
     void section(String heading){block(heading,40,true);}
-    void render(boolean top){
-        int y=top?0:scroll.getScrollY();
+    void render(boolean reset){
+        int y=reset?0:scroll.getScrollY();
         thread.removeAllViews();
         JSONObject doc=feed.document(id);
         boolean reading=feed.processing==id;
@@ -165,7 +170,7 @@ final class SummaryPanel extends Dialog {
         updateButton.show(login!=null&&!PlanLogin.signedIn(login.vault.current())?PanelIcon.Mark.CONNECT:
             !feed.enabled(id)?PanelIcon.Mark.RESUME:reading?PanelIcon.Mark.READING:PanelIcon.Mark.UPDATE);
         updateButton.setEnabled(!busy&&!reading&&!sheet.readError);
-        title.setText(sheet.nameOf(id));
+        top.heading(sheet.nameOf(id));
         if(!showAccount)feed.seen(id);
         section("Summary");
         String summary=feed.summary(doc);

@@ -3,11 +3,13 @@ package mx.punto;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.content.Context;
 
 /** Shared geometry and touch targets for the library and document reader. */
 final class PanelIcon extends View {
     enum Mark {
+        FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
+        COPY("Copy Markdown"), SAVE("Save .md"),
         BACK("Back"), MORE("More"), UPDATE("Update"), READING("Updating"),
         CONNECT("Connect ChatGPT"), RESUME("Resume automatic updates");
         final String label;
@@ -17,36 +19,52 @@ final class PanelIcon extends View {
     private final Path path=new Path();
     private Drawable logo;
     private Mark mark;
+    private AndroidPaper archive;
 
-    PanelIcon(LinearLayout bar,int size,Mark initial,Runnable action){
-        super(bar.getContext());
+    PanelIcon(Context context,Mark initial,Runnable action){
+        super(context);
         setFocusable(true);
         setOnClickListener(v->action.run());
         ink.setStrokeJoin(Paint.Join.ROUND);
         ink.setStrokeCap(Paint.Cap.ROUND);
         ink.setStrokeWidth(5);
         show(initial);
-        bar.addView(this,size,size);
     }
     void show(Mark next){
         if(mark==next)return;
         mark=next;
         setContentDescription(mark.label);
-        if(mark==Mark.CONNECT&&logo==null){
+        if(mark==Mark.ARCHIVE)archive=new AndroidPaper();
+        if((mark==Mark.CONNECT||mark==Mark.ACCOUNT)&&logo==null){
             int id=getResources().getIdentifier("openai","drawable",getContext().getPackageName());
             logo=getContext().getDrawable(id).mutate();
-            logo.setBounds(28,28,84,84);logo.setTint(0xff999999);
+            logo.setBounds(31,31,81,81);
         }
         invalidate();
     }
     @Override protected void drawableStateChanged(){super.drawableStateChanged();invalidate();}
     @Override protected void onDraw(Canvas canvas){
         canvas.save();
-        canvas.scale(getWidth()/112f,getHeight()/112f);
+        canvas.scale(getWidth()/(float)Paper.ICON_SIZE,getHeight()/(float)Paper.ICON_SIZE);
+        canvas.translate(Paper.ICON_SIZE*.5f-56,Paper.ICON_SIZE*.5f-56);
         ink.setStyle(Paint.Style.STROKE);
         ink.setColor(!isEnabled()||isPressed()?0xff999999:Paper.BLACK);
         path.rewind();
         switch(mark){
+            case FIND:
+                canvas.drawCircle(51,51,17,ink);
+                canvas.drawLine(64,64,79,79,ink);break;
+            case ARCHIVE:
+                archive.canvas=canvas;archive.archiveIcon(56,56,ink.getColor());archive.canvas=null;break;
+            case COPY:
+                canvas.drawRoundRect(45,43,76,79,3,3,ink);
+                path.moveTo(35,67);path.lineTo(35,33);path.lineTo(64,33);
+                canvas.drawPath(path,ink);break;
+            case SAVE:
+                canvas.drawLine(56,32,56,63,ink);
+                path.moveTo(43,51);path.lineTo(56,64);path.lineTo(69,51);
+                path.moveTo(34,66);path.lineTo(34,77);path.lineTo(78,77);path.lineTo(78,66);
+                canvas.drawPath(path,ink);break;
             case BACK:
                 path.moveTo(66,34);path.lineTo(44,56);path.lineTo(66,78);
                 canvas.drawPath(path,ink);break;
@@ -57,7 +75,8 @@ final class PanelIcon extends View {
             case RESUME:
                 path.moveTo(41,33);path.lineTo(78,56);path.lineTo(41,79);path.close();
                 canvas.drawPath(path,ink);break;
-            case CONNECT:
+            case CONNECT:case ACCOUNT:
+                logo.setTint(mark==Mark.CONNECT?0xff999999:ink.getColor());
                 logo.draw(canvas);break;
             case READING:case UPDATE:
                 canvas.drawArc(33,33,79,79,9,320,false,ink);

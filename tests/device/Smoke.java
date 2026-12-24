@@ -150,6 +150,7 @@ final class Smoke {
         try{
             check(s.getContext().getPackageName().startsWith("mx.punto.probe"),"wrong package");
             check(s.ink!=null && !s.readError,"startup");
+            if(phase==6){new BarSmoke(s).run(true);return;}
             if(phase==5){deleteGestures();return;}
             if(phase==4){new PanelSmoke(s).start();return;}
             if(phase==1){

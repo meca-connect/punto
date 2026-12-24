@@ -46,11 +46,25 @@ abstract class Paper {
         }
     }
     void brand(){text("hitch.",99,MID,BLACK,48);}
-    final void bar(Ink.Page page, boolean eraser, int current, int total, boolean problem) {
+    static final int TITLE_SIZE=32, ICON_SIZE=108;
+    static float barOrigin(int width,float scale){return (width-W*scale)*.5f;}
+    final void barFrame(){
         box(0,0,W,BAR,0,WHITE,0);
         brand();
         line(BLACK,2,24,BAR-2,W-24,BAR-2);
-        for(int x:new int[]{195,412,1040,1270})line(0xffaaaaaa,2,x,37,x,87);
+        for(int x:new int[]{195,1040,1270})line(0xffaaaaaa,2,x,37,x,87);
+    }
+    final void barTitle(String name){
+        text(name,X[NOTES]-14,MID,BLACK,name.length()>16?27:TITLE_SIZE);
+    }
+    final void archiveIcon(int x,int y,int c){
+        box(x-24,y-19,48,12,2,c,4);
+        box(x-20,y-7,40,28,2,c,4);
+        line(c,4,x-6,y+3,x+6,y+3);
+    }
+    final void bar(Ink.Page page, boolean eraser, int current, int total, boolean problem) {
+        barFrame();
+        line(0xffaaaaaa,2,412,37,412,87);
         for(int id=0;id<X.length;id++) {
             int x=X[id],y=MID;
             boolean active=(id==(eraser?RUBBER:PEN));
@@ -76,7 +90,7 @@ abstract class Paper {
                     break;
                 case NOTES:
                     String name=title.isEmpty()?"Scroll "+(current<10?"0":"")+current:title;
-                    text(problem?"SAVE !":name,x-14,y,c,name.length()>16?27:32);
+                    barTitle(problem?"SAVE !":name);
                     line(c,4,x+131,y-5,x+141,y+5,x+151,y-5);
                     break;
                 case SUMMARY:
@@ -86,9 +100,7 @@ abstract class Paper {
                     }
                     break;
                 case ARCHIVE:
-                    box(x-24,y-19,48,12,2,c,4);
-                    box(x-20,y-7,40,28,2,c,4);
-                    line(c,4,x-6,y+3,x+6,y+3);break;
+                    archiveIcon(x,y,c);break;
                 case PLUS:
                     line(c,5,x-22,y,x+22,y);line(c,5,x,y-22,x,y+22);break;
             }

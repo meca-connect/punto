@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.3
+# Hitch Scroll 0.8.4
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -45,7 +45,7 @@ Tap the list icon or left bubble. When connected, moving down the scroll starts 
 
 ## Files
 
-**More → Save scroll** creates three ordinary files in a folder you select. The editable [ink file](FORMAT.md) references the Markdown filename. The Markdown links to the ink and the portable PDF. Keep them together. **Share PDF** saves the PDF and opens Android sharing. Only the PDF is offered to the chosen app. **Markdown** and **History** can also be copied or saved independently.
+**More → Save scroll** creates three ordinary files in a folder you select. The editable [ink file](FORMAT.md) references the Markdown filename. The Markdown links to the ink and the portable PDF. Keep them together. **Share PDF** saves the PDF and opens Android sharing. Only the PDF is offered to the chosen app. **Markdown** and **History** open in a full-screen reader. The overlapping sheets copy the Markdown source and the down arrow saves it as a file.
 
 PDFs contain the title and active writing on portrait sheets. The editable file includes undo and redo records, including erased material. Permanent deletion in Archive removes the local files and document history. Exported copies remain where you saved them.
 

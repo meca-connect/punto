@@ -39,28 +39,7 @@ final class Library extends Dialog {
     }
     private boolean markdown;
     private LinearLayout root;
-    private TextView tab(LinearLayout top,String text,boolean selected,Runnable click){
-        TextView v=label(text,40,selected);
-        v.setOnClickListener(ignore->click.run());v.setSelected(selected);
-        if(selected)v.setPaintFlags(v.getPaintFlags()|Paint.UNDERLINE_TEXT_FLAG);
-        top.addView(v,px(284),px(110));return v;
-    }
-    private void icon(LinearLayout top,String description,Runnable click){
-        View view=new View(getContext()){
-            final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-            protected void onDraw(Canvas c){
-                c.save();c.scale(scale,scale);c.translate(56,56);
-                pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(5);pen.setStyle(Paint.Style.STROKE);
-                if(description.equals("Archive")){
-                    c.drawRect(-26,-21,26,-8,pen);c.drawRect(-22,-8,22,23,pen);c.drawLine(-6,3,6,3,pen);
-                }else{
-                    c.drawCircle(-5,-5,18,pen);c.drawLine(8,8,24,24,pen);
-                }
-                c.restore();
-            }
-        };
-        view.setContentDescription(description);view.setOnClickListener(v->click.run());top.addView(view,px(112),px(112));
-    }
+    PanelBar top;
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         root=new LinearLayout(getContext());
@@ -78,33 +57,21 @@ final class Library extends Dialog {
     }
     void display(boolean md){
         markdown=md;root.removeAllViews();
-        LinearLayout top=new LinearLayout(getContext());top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(32),0,px(32),0);
-        new PanelIcon(top,px(112),PanelIcon.Mark.BACK,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
-        ImageView brand=new ImageView(getContext());
-        brand.setImageResource(getContext().getResources().getIdentifier("hitchnote","drawable",getContext().getPackageName()));
-        brand.setContentDescription("HitchNote");
-        top.addView(brand,px(244),px(62));
-        if(trash)top.addView(label("Archive",47,true),px(280),px(120));
+        top=new PanelBar(root,sheet,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
+        if(trash)top.heading("Archive");
         else{
-            tab(top,"Scrolls",!md,()->display(false));
-            tab(top,"Markdown",md,()->display(true));
-            top.addView(new Space(getContext()),new LinearLayout.LayoutParams(0,1,1));
-            icon(top,"Find ink",()->{dismiss();sheet.findInk();});
-            icon(top,"Archive",()->{dismiss();new Library(sheet.getContext(),sheet,true).show();});
-            ImageView logo=new ImageView(getContext());
-            logo.setImageResource(getContext().getResources().getIdentifier("openai","drawable",getContext().getPackageName()));
-            logo.setColorFilter(0xffaaaaaa);logo.setPadding(px(26),px(26),px(26),px(26));
-            logo.setContentDescription("ChatGPT account");
-            logo.setOnClickListener(v->{dismiss();sheet.openDocument(true);});top.addView(logo,px(112),px(112));
+            top.tab(536,"Scrolls",!md,()->display(false));
+            top.tab(X[NOTES]-14,"Markdown",md,()->display(true));
+            top.icon(X[SUMMARY],PanelIcon.Mark.FIND,()->{dismiss();sheet.findInk();});
+            top.icon(X[ARCHIVE],PanelIcon.Mark.ARCHIVE,()->{dismiss();new Library(sheet.getContext(),sheet,true).show();});
+            PanelIcon logo=top.icon(X[PLUS],PanelIcon.Mark.CONNECT,()->{dismiss();sheet.openDocument(true);});
             ActionFeed.WORK.execute(()->{
                 try{
                     if(!closed&&PlanLogin.signedIn(new PlanVault(sheet.getContext()).current()))
-                        sheet.post(()->{if(!closed)logo.setColorFilter(BLACK);});
+                        sheet.post(()->{if(!closed)logo.show(PanelIcon.Mark.ACCOUNT);});
                 }catch(Exception ignored){}
             });
         }
-        root.addView(top,-1,px(150));
         ArrayList<Integer> ids=new ArrayList<>();
         if(!trash&&!md)ids.add(0);
         for(int id=sheet.total;id>0;id--)if(!sheet.deleted(id)&&sheet.trashed(id)==trash&&

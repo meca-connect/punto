@@ -1,8 +1,8 @@
-# Hitch Scroll 0.8.3 handoff
+# Hitch Scroll 0.8.4 handoff
 
 ## Current milestone
 
-The top bar uses the HitchNote recorder mark, a single dark tool selection and thin dividers. Tap the mark or scroll title for the library. The miniature map has been retired. The rail thumb tracks position and visible fraction. Downward releases move recognition ahead of the idle timer. Cancelled gestures and upward travel leave the deadline alone.
+The canvas and reader screens share the same 124-unit top bar, HitchNote recorder mark, title metrics, icon positions and rule. Markdown and History use full-screen readers with copy and save icons. Tap the mark or scroll title for the library. The miniature map has been retired. The rail thumb tracks position and visible fraction. Downward releases move recognition ahead of the idle timer. Cancelled gestures and upward travel leave the deadline alone.
 
 Pen strike-throughs on readable tasks count as completion when recognized. Underlines, circles and stars preserve open status. Manual checkbox overrides persist while the mark stays the same.
 

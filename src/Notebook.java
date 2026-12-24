@@ -372,7 +372,7 @@ public final class Notebook extends Activity {
             stopGesture(true);button=-1;finish(false);
             scale=w/(float)W;
             barScale=Math.min(w,h)/(float)W;
-            barOffset=(w-W*barScale)*.5f;
+            barOffset=barOrigin(w,barScale);
             barPx=Math.round(BAR*barScale);
             if(h<=barPx)return;
             paper=Bitmap.createBitmap(w,h-barPx,Bitmap.Config.RGB_565);
