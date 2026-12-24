@@ -26,7 +26,7 @@ final class PanelSmoke {
             ok(RESPONSES.equals(url) && "testing".equals(access),"unexpected request");
             JSONObject data=new JSONObject(body);
             ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
-            ok(PlanLogin.MINI.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
+            ok(PlanLogin.LUNA.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
             requests++;
             if(failOnce){failOnce=false;throw new IOException("fixture failure");}
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
@@ -92,9 +92,7 @@ final class PanelSmoke {
         ok(ScrollFiles.link("","A (2).pun").contains("A%20%282%29.pun"),"relative link");
     }
     void start()throws Exception{
-        ok("gpt-6.2-sol".equals(PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6-luna\",\"visibility\":\"hide\"},{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]"))),"model fallback");
-        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"}]"));
-            throw new AssertionError("unexpected model");}catch(Problem good){}
+        DiagramSmoke.run(a);
         String path="http://127.0.0.1:1234/auth/callback?state=xyz&code=sample&client_id=example";
         ok(PlanLogin.validateCallback(Uri.parse(path),"xyz",null).equals("example"),"callback");
         for(String bad:new String[]{path.replace("xyz","bad"),path+"&error=access_denied",path+"&state=other"}){
@@ -165,7 +163,7 @@ final class PanelSmoke {
                     String md=panel.text();
                     ok(md.contains("- [x] Call Ada")&&md.contains("- [ ] ★ Priority")&&md.contains("- [ ] Test task"),
                         "pen strike is done, star is open");
-                    ok(panel.message().contains("201 tokens")&&panel.message().contains("gpt-5.4-mini"),"model and usage");
+                    ok(panel.message().contains("201 tokens")&&panel.message().contains("gpt-6-luna"),"model and usage");
                     ok(md.contains("## Transcript\n\nLlamar a Ana\n[viernes?] a las 10\n\n[illegible]")&&
                         !md.contains("Otra libreta")&&feed.markdown(1).contains("Otra libreta"),"per-scroll transcript");
                     ok(panel.transcriptText.getVisibility()==View.GONE,"compact transcript");
@@ -214,25 +212,27 @@ final class PanelSmoke {
                     ok(new ActionFeed(a,sheet).markdown(2).contains("[x]"),"disk persistence");
                     panel.dismiss();
                     ok(sheet.hitTool(Paper.X[Paper.TRANSCRIPT],Paper.MID)==Paper.TRANSCRIPT,"transcript button");
+                    feed.document(2).put("diagrams",new JSONArray().put(DiagramSmoke.diagram()));
                     before.copy(sheet.camera);
                     sheet.toolTap(Paper.TRANSCRIPT,false);
-                    panel=a.panel;
                     waitFor(4);return;
                 }else if(phase==4){
-                    ok(panel.transcriptText!=null&&panel.transcriptText.isTextSelectable()&&
-                        panel.transcriptText.getText().toString().contains("[viernes?]")&&
-                        panel.copyButton.isEnabled()&&panel.thread.getChildCount()==1,"dedicated transcript");
-                    ok(stub.requests==3&&feed.pending.isEmpty(),"no repeat scan for cached text");
-                    // The selected T at the same physical point returns directly to ink.
-                    int x=Paper.X[Paper.TRANSCRIPT],y=Paper.MID;
-                    for(int action:new int[]{0,1}){
-                        android.view.MotionEvent event=android.view.MotionEvent.obtain(0,action*35,action,x,y,0);
-                        ok(panel.top.dispatchTouchEvent(event),"T hit target");event.recycle();
+                    // Focus returns asynchronously after dismissing the earlier summary dialog.
+                    if((!sheet.hasWindowFocus()||a.strip.isLayoutRequested()||a.strip.getHeight()==0)&&rounds<100){
+                        waitFor(4);return;
                     }
-                    // Android posts the click after ACTION_UP.
+                    ok(a.strip.isShown()&&sheet.hasWindowFocus(),"strip and paper focused");
+                    ok(a.strip.body.isTextSelectable()&&a.strip.body.getText().toString().contains("[viernes?]"),"selectable live text");
+                    ok(sheet.getHeight()==a.strip.getTop()&&sheet.barPx==Paper.BAR&&sheet.scale==1,"paper geometry");
+                    android.text.Spanned content=(android.text.Spanned)a.strip.body.getText();
+                    ok(content.getSpans(0,content.length(),DiagramSpan.class).length==1&&
+                        a.strip.scroll.getScrollY()>0,"strip follows diagram");
+                    feed.document(2).remove("diagrams");
+                    ok(stub.requests==3&&feed.pending.isEmpty(),"no repeat scan for cached text");
+                    sheet.toolTap(Paper.TRANSCRIPT,false);
                     waitFor(5);
                 }else if(phase==5){
-                    ok(!panel.isShowing(),"T closes the reader");
+                    ok(!a.strip.isShown(),"T hides the strip");
                     ok(sheet.camera.top==before.top&&sheet.camera.left==before.left&&
                         sheet.camera.zoom==before.zoom,"T returns to the same ink");
                     JSONObject old=feed.document(2);
@@ -241,22 +241,22 @@ final class PanelSmoke {
                     ok(feed.pending.isEmpty()&&!feed.repeat.contains(2),"paused backfill");
                     feed.prefs.edit().remove("paused.2").apply();
                     stub.disconnected=true;
-                    sheet.toolTap(Paper.TRANSCRIPT,false);panel=a.panel;waitFor(6);
+                    sheet.toolTap(Paper.TRANSCRIPT,false);waitFor(6);
                 }else if(phase==6){
                     ok(stub.requests==3&&feed.pending.contains(2)&&feed.repeat.contains(2)&&
-                        !panel.copyButton.isEnabled()&&panel.thread.getChildCount()==1,"offline backfill queued");
+                        a.strip.body.length()==0&&a.strip.status.length()>0,"offline backfill queued");
                     stub.disconnected=false;stub.failOnce=true;feed.start();
                     feed.opened(2,true);
-                    ok(feed.pending.isEmpty()&&panel.thread.getChildCount()==1,"single backfill running");
+                    ok(feed.pending.isEmpty()&&a.strip.status.length()>0,"single backfill running");
                     waitFor(7);
                 }else if(phase==7){
                     ok(stub.requests==4&&feed.errors.containsKey(2)&&feed.repeat.contains(2)&&
-                        panel.thread.getChildCount()==1,"failed backfill retained");
+                        a.strip.status.length()>0,"failed backfill retained");
                     feed.pending.now(2,0);feed.start();waitFor(8);
                 }else{
                     ok(stub.requests==5&&feed.pending.isEmpty()&&!feed.repeat.contains(2)&&
-                        panel.transcriptText!=null&&panel.copyButton.isEnabled(),"retry restores text");
-                    panel.dismiss();
+                        a.strip.body.getText().toString().contains("Llamar a Ana"),"retry updates strip");
+                    sheet.toolTap(Paper.TRANSCRIPT,false);
                     Library library=new Library(a,sheet);library.show();library.display(true);
                     android.widget.ListView list=library.documents;
                     android.widget.TextView preview=(android.widget.TextView)list.getAdapter().getView(0,null,list);
@@ -276,6 +276,15 @@ final class PanelSmoke {
                     feed.purge(1);ok(!feed.historyMarkdown(1).contains("Only in Markdown"),"purge");
                     library.dismiss();
                     ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
+                    sheet.toolTap(Paper.TRANSCRIPT,false);
+                    int prior=sheet.page.cursor;
+                    Smoke pen=new Smoke(sheet);
+                    pen.event(0,2,130,280);pen.event(2,2,175,290);pen.event(1,2,220,300);
+                    ok(sheet.page.cursor==prior+1&&a.strip.isShown(),"write with transcript open");
+                    sheet.toolTap(Paper.UNDO,false);
+                    ok(a.strip.body.length()==0&&sheet.page.cursor==prior,"erase clears strip");
+                    sheet.switchTo(0);
+                    ok(!a.strip.isShown()&&a.strip.body.length()==0,"no transcript leak");
                     Log.i("PuntoCheck","PASS 4 · transcript, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline");
                 }
             }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}

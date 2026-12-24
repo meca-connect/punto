@@ -3,6 +3,7 @@ package mx.punto;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.content.*;
 import android.graphics.*;
 import android.os.Bundle;
@@ -14,7 +15,8 @@ import static mx.punto.Paper.*;
 public final class Notebook extends Activity {
     private Sheet sheet;
     OrientationEventListener orientation;
-    SummaryPanel panel;
+    private SummaryPanel panel;
+    TranscriptStrip strip;
     ActionFeed actions;
     WifiStatus wifi;
     private Bitmap export;
@@ -24,6 +26,7 @@ public final class Notebook extends Activity {
         wifi=new WifiStatus(this,()->{
             if(sheet!=null){sheet.header();sheet.invalidate(0,0,sheet.getWidth(),sheet.barPx);}
             if(panel!=null)panel.networkChanged();
+            if(strip!=null)strip.update();
             if(actions!=null)actions.connectivity();
         });
         sheet=new Sheet();
@@ -36,7 +39,14 @@ public final class Notebook extends Activity {
             }
         };
         actions=new ActionFeed(this,sheet);
-        setContentView(sheet);
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setMotionEventSplittingEnabled(false);
+        root.addView(sheet,new LinearLayout.LayoutParams(-1,0,7));
+        strip=new TranscriptStrip(this,sheet);
+        root.addView(strip,new LinearLayout.LayoutParams(-1,0,3));
+        setContentView(root);
+        strip.bind();
         actions.typed(sheet.current,sheet.page);actions.sync(sheet.current);
     }
     @Override public boolean onKeyDown(int code,KeyEvent event){
@@ -217,12 +227,10 @@ public final class Notebook extends Activity {
             wet.clear();remember();redraw();
         }
         void openDocument(){openDocument(false);}
-        void openDocument(boolean account){openDocument(account,false);}
-        void openDocument(boolean account,boolean transcript){
+        void openDocument(boolean account){
             if(panel!=null && panel.isShowing())return;
             panel=new SummaryPanel(Notebook.this,this);panel.showAccount=account;
             panel.setOnDismissListener(d->{if(panel==d)panel=null;});
-            panel.transcriptOnly=transcript;
             panel.show();
         }
         void findInk(){
@@ -241,6 +249,7 @@ public final class Notebook extends Activity {
                 readError=false;diskSave();recall();
             }else load(n,false);
             eraser=false;wet.setPen(!readError);remember();redraw();actions.typed(current,page);actions.sync(current);
+            strip.bind();
         }
         boolean deleted(int n){return prefs.getBoolean("deleted."+n,false);}
         boolean trashed(int n){return prefs.getBoolean("trash."+n,false);}
@@ -280,7 +289,7 @@ public final class Notebook extends Activity {
                     if(id==current)switchTo(newest(id));
                     if(id==current){note("Could not switch scrolls. Nothing was deleted.");return;}
                     prefs.edit().putBoolean("deleted."+id,true).putBoolean("trash."+id,true).putInt("lastId",total)
-                        .remove("box."+id).remove("name."+id).remove("cam."+id+".x").remove("cam."+id+".y")
+                        .remove("transcriptStrip."+id).remove("box."+id).remove("name."+id).remove("cam."+id+".x").remove("cam."+id+".y")
                         .remove("cam."+id+".z").apply();
                     actions.purge(id);
                     disk.purge(id,()->note("Scroll deleted"));
@@ -390,7 +399,7 @@ public final class Notebook extends Activity {
             if(w<=0 || h<=0)return;
             stopGesture(true);button=-1;finish(false);
             scale=w/(float)W;
-            barScale=Math.min(w,h)/(float)W;
+            barScale=scale;
             barOffset=barOrigin(w,barScale);
             barPx=Math.round(BAR*barScale);
             if(h<=barPx)return;
@@ -499,7 +508,8 @@ public final class Notebook extends Activity {
         final Runnable repaintEraser=()->{repaintDamage();publish();};
         void toolTap(int id,boolean longTap) {
             if(id==11){wifi.settings();return;}
-            if(id==SUMMARY||id==TRANSCRIPT){flush();openDocument(false,id==TRANSCRIPT);return;}
+            if(id==SUMMARY){flush();openDocument();return;}
+            if(id==TRANSCRIPT){flush();strip.toggle();return;}
             if(id==NOTES){
                 if(disk.error)disk.kick();
                 else if(longTap && !readError)sharePage();
@@ -542,6 +552,7 @@ public final class Notebook extends Activity {
         }
         void sample(float x,float y,float pressure,boolean end){
             if(live==null)return;
+            if(art.transcriptVisible&&y>=getHeight()){finish(false);return;}
             if(live.targets!=null){sweep(x/scale,(y-barPx)/scale,19);return;}
             if(live.input(x/scale,(y-barPx)/scale,pressure,end)){
                 int i=live.size-1;
@@ -609,6 +620,7 @@ public final class Notebook extends Activity {
             if(camera.top>anchor.top)actions.descended(current);
         }
         void moveFinger(float x,float y,long when){
+            if(art.transcriptVisible&&y>=art.visibleHeight){stopGesture(false);return;}
             if(rubbing){sweep(x,y,27);publish();return;}
             if(rub.push(x,y,when)){
                 moving=false;rubbing=true;

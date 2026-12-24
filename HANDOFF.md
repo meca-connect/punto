@@ -1,8 +1,10 @@
-# Hitch Scroll 0.8.5 handoff
+# Hitch Scroll 0.8.6 handoff
 
 ## Current milestone
 
-The T button opens a selectable transcript for the current scroll. A second tap restores the existing canvas and position. It uses the same recognition result as Summary and Markdown. Copy takes plain text. Viewing the transcript leaves unread insights alone.
+The T button shows a live strip under the writable canvas. A second tap restores the full writing area. Each scroll remembers the setting. Read updates share the Summary and Markdown document. Selecting text lets you copy it. The strip leaves unread insights alone.
+
+Luna makes the routing decision in the initial full recognition response. Available specialists get the same images once. Diagram data uses indexed nodes and connections. Local drawing and Mermaid export use the same validated structure. The original pen strokes stay in the scroll and PDF. Existing scans keep their revision. Manually refresh an old drawing to recognize it.
 
 The activity stays in portrait. A foreground orientation listener counter-rotates the tool icons in quarter turns. The title, logo, toolbar, rail and ink stay fixed. Device tests supply synthetic orientation readings and check the rendered pen, panel controls, fixed title and tap positions.
 
@@ -20,7 +22,7 @@ The Nomad prototype is now Hitch Scroll. Keep the package ID `mx.punto`, the exi
 - The dot-grid canvas scrolls vertically. The right thumb follows active content. The bottom-left bubble shows the insight count. See [controls](README.md#controls).
 - Text blocks use the same undo history as strokes. The eraser targets pen strokes. Tap text to edit or delete it. On-screen editing uses a dialog. Physical keyboard events start a new block.
 - The Markdown tab combines current documents from active scrolls. Each scroll retains its own question cards, dates, summary, insights, actions and history. An erasure clears the current generated document until a fresh read. Older snapshots can still contain removed material.
-- Recognition uses the account's visible image models, preferring GPT-5.4 mini, followed by Luna and compatible Sol models. Astra is excluded. Mini and Luna use reasoning effort none. The read status shows the model and, where available, actual total tokens for the most recent successful read. The queue skips unchanged revisions and batches up to eight occupied regions per request, plus a title crop where applicable.
+- Recognition requires a visible GPT-6 Luna model. It uses reasoning effort none. Terra gets low effort for visual problems, Astra medium for complex reasoning. The footer shows models contacted, fallback and combined tokens when available. Tests use a mock catalog and simulated replies. Live model availability, usage, routing quality and latency depend on the connected account and notes.
 - [Version 3](FORMAT.md) writes a relative Markdown reference alongside the ink. Earlier formats upgrade on save. Old releases cannot read version 3. Keep all three files together after a folder export.
 
 ## Verification

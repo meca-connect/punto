@@ -161,7 +161,7 @@ class ActionFeed {
         if(id==sheet.current)sheet.details();
     }
     boolean hasContent(JSONObject doc){
-        if(!doc.optString("summary").isEmpty()||!doc.optString("transcript").isEmpty())return true;
+        if(!doc.optString("summary").isEmpty()||!doc.optString("transcript").isEmpty()||Diagram.present(doc))return true;
         for(String field:new String[]{"tasks","questions","insights","highlights","dates"}){
             JSONArray a=doc.optJSONArray(field);if(a!=null&&a.length()>0)return true;
         }
@@ -189,7 +189,10 @@ class ActionFeed {
         try{task.put("done",done);save(id,document(id));}
         catch(JSONException ignored){}
     }
-    void notifyView(){if(listener!=null)listener.run();}
+    void notifyView(){
+        if(owner.strip!=null)owner.strip.update();
+        if(listener!=null)listener.run();
+    }
     private long now(){return SystemClock.uptimeMillis();}
     void resume(){
         awake=true;
@@ -224,6 +227,7 @@ class ActionFeed {
         }
         versions.put(id,versions.getOrDefault(id,0)+1);
         errors.remove(id);pending.edit(id,now(),UpdateQueue.PAUSE);schedule(0);
+        if(id==sheet.current&&owner.strip!=null)owner.strip.pending();
     }
     void removed(int id){
         versions.put(id,versions.getOrDefault(id,0)+1);
@@ -335,30 +339,10 @@ class ActionFeed {
                         check(client.equals(vault.selected)&&PlanLogin.signedIn(vault.current()),
                             "Reconnect the original account for this scroll.");
                         PlanLogin login=new PlanLogin(vault,h);
-                        long inputTokens=0,outputTokens=0;
-                        boolean measured=true;
-                        for(int i=0;i<scan.areas.size();i+=8){
-                            check(!h.closed && !superseded && enabled(id),"Update stopped.");
-                            String token=login.access();
-                            int end=Math.min(scan.areas.size(),i+8);
-                            String body=scan.payload(i,end,login.model());
-                            doc.put("model",login.model());
-                            check(!h.closed && !superseded && enabled(id),"Update stopped.");
-                            h.readingInk=true;
-                            try{
-                                check(!superseded,"Update stopped.");
-                                h.lastUsage=null;
-                                scan.append(doc,h.request(RESPONSES,body,token),i,end);
-                                JSONObject usage=h.lastUsage;
-                                if(usage==null||usage.optLong("input_tokens",-1)<0||usage.optLong("output_tokens",-1)<0)
-                                    measured=false;
-                                else{
-                                    inputTokens+=usage.getLong("input_tokens");
-                                    outputTokens+=usage.getLong("output_tokens");
-                                }
-                            }finally{h.readingInk=false;}
-                        }
-                        if(measured)doc.put("inputTokens",inputTokens).put("outputTokens",outputTokens);
+                        ScrollReader reader=new ScrollReader(scan,login,h,()->!superseded&&enabled(id));
+                        for(int i=0;i<scan.areas.size();i+=8)
+                            doc=reader.batch(doc,i,Math.min(scan.areas.size(),i+8));
+                        reader.usage(doc);
                     }
                     result=doc.put("revision",revision).put("updated",System.currentTimeMillis())
                         .put("scanMs",SystemClock.elapsedRealtime()-began);
@@ -433,6 +417,7 @@ class ActionFeed {
                 out.append("\n### ").append(q.optString("q")).append("\n\n").append(q.optString("answer")).append('\n');
             }
         }
+        Diagram.markdown(out,doc);
         String transcript=doc.optString("transcript");
         if(!transcript.isEmpty())out.append("\n## Transcript\n\n").append(transcript).append('\n');
         return out.toString();

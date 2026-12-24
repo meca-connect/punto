@@ -37,7 +37,18 @@ final class Markdown {
     static CharSequence render(String source,int size){
         SpannableStringBuilder out=new SpannableStringBuilder();
         boolean code=false,space=false;
-        for(String line:source.split("\\r?\\n")){
+        String[] lines=source.split("\\r?\\n");
+        for(int i=0;i<lines.length;i++){
+            String line=lines[i];
+            if(!code&&line.equals(Diagram.FENCE+"mermaid")){
+                int end=i+1;
+                while(end<lines.length&&!lines[end].equals(Diagram.FENCE))end++;
+                Diagram graph=end<lines.length?Diagram.parse(lines,i+1,end):null;
+                if(graph!=null){
+                    DiagramSpan.add(out,graph,size,size*40);
+                    i=end;space=false;continue;
+                }
+            }
             if(line.startsWith("\u0060\u0060\u0060")){code=!code;continue;}
             if(!code&&line.trim().isEmpty()){space=true;continue;}
             if(out.length()>0){

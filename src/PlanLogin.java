@@ -16,17 +16,26 @@ import static mx.punto.PlanHttp.*;
 /** Public OAuth client. Only the user's browser sees their ChatGPT sign-in. */
 final class PlanLogin {
     static final String NEW="dynamic_agent_client";
-    static final String MINI="gpt-5.4-mini";
-    static final String LUNA="gpt-6-luna";
-    private static final List<String> VISION=Arrays.asList(MINI,LUNA,"gpt-6.2-sol","gpt-6.1-sol");
-    static String choose(JSONArray models)throws Exception{
-        for(String slug:VISION)for(int i=0;i<models.length();i++){
-            JSONObject m=models.getJSONObject(i);
-            if(slug.equals(m.optString("slug")) && "list".equals(m.optString("visibility")))return slug;
+    static final String LUNA="gpt-6-luna",TERRA="gpt-6.1-terra",ASTRA="gpt-6.3-astra";
+    static boolean visible(JSONArray models,String slug){
+        for(int i=0;i<models.length();i++){
+            JSONObject m=models.optJSONObject(i);
+            if(m!=null&&slug.equals(m.optString("slug"))&&"list".equals(m.optString("visibility")))return true;
         }
-        throw new Problem("No compatible vision model on this plan. No ink sent.");
+        return false;
+    }
+    static String choose(JSONArray models)throws Problem{
+        if(visible(models,LUNA))return LUNA;
+        throw new Problem("Luna is unavailable on this plan. No ink sent.");
     }
     String model(){return vault.current().optString("vision");}
+    String specialist(String route){
+        if(!LUNA.equals(model()))return null;
+        JSONObject account=vault.current();
+        if("terra".equals(route)&&account.optBoolean("terra"))return TERRA;
+        if("astra".equals(route)&&account.optBoolean("astraAvailable"))return ASTRA;
+        return null;
+    }
     static final String DIRECT="chatgpt.tokens.use.direct";
     private static final int URL_FLAGS=Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING;
     final PlanVault vault;
@@ -172,7 +181,8 @@ final class PlanLogin {
     void catalog(JSONObject account)throws Exception{
         check(granted(account),"Enable plan usage in ChatGPT.");
         JSONArray models=new JSONObject(http.request(CATALOG,null,account.getString("access_token"))).getJSONArray("models");
-        account.put("vision",choose(models)).put("visionVersion",3).put("catalogTime",System.currentTimeMillis());
+        account.put("vision",choose(models)).put("terra",visible(models,TERRA)).put("astraAvailable",visible(models,ASTRA))
+            .put("visionVersion",4).put("catalogTime",System.currentTimeMillis());
         account.remove("astra");
         vault.save(account.getString("client_id"),account,true);
     }
@@ -187,7 +197,7 @@ final class PlanLogin {
             update(a,response);vault.save(id,a,true);
             check(granted(a),"Your account no longer allows plan usage.");
         }
-        if(a.optInt("visionVersion")!=3||!VISION.contains(model())||System.currentTimeMillis()-a.optLong("catalogTime")>3600000)catalog(a);
+        if(a.optInt("visionVersion")!=4||!LUNA.equals(model())||System.currentTimeMillis()-a.optLong("catalogTime")>3600000)catalog(a);
         return a.getString("access_token");
     }
     boolean logout()throws Exception{
@@ -207,7 +217,7 @@ final class PlanLogin {
                 }catch(Exception ignored){}
             }
         }
-        for(String key:new String[]{"access_token","refresh_token","scope","expires","id_token","astra","vision","catalogTime"})a.remove(key);
+        for(String key:new String[]{"access_token","refresh_token","scope","expires","id_token","astra","vision","terra","astraAvailable","catalogTime"})a.remove(key);
         vault.save(id,a,true);
         return revoked;
     }

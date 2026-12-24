@@ -9,7 +9,7 @@ import android.content.Context;
 final class PanelIcon extends View {
     enum Mark {
         FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
-        TRANSCRIPT("Return to handwriting"), COPY("Copy Markdown"), SAVE("Save .md"),
+        COPY("Copy Markdown"), SAVE("Save .md"),
         BACK("Back"), MORE("More"), UPDATE("Update"), READING("Updating"),
         CONNECT("Connect ChatGPT"), RESUME("Resume automatic updates");
         final String label;
@@ -34,7 +34,7 @@ final class PanelIcon extends View {
         if(mark==next)return;
         mark=next;
         setContentDescription(mark.label);
-        if(mark==Mark.ARCHIVE||mark==Mark.TRANSCRIPT)art=new AndroidPaper();
+        if(mark==Mark.ARCHIVE)art=new AndroidPaper();
         if((mark==Mark.CONNECT||mark==Mark.ACCOUNT)&&logo==null){
             int id=getResources().getIdentifier("openai","drawable",getContext().getPackageName());
             logo=getContext().getDrawable(id).mutate();
@@ -57,11 +57,6 @@ final class PanelIcon extends View {
                 canvas.drawLine(64,64,79,79,ink);break;
             case ARCHIVE:
                 art.canvas=canvas;art.archiveIcon(56,56,ink.getColor());art.canvas=null;break;
-            case TRANSCRIPT:
-                art.canvas=canvas;
-                art.box(17,17,78,78,9,ink.getColor(),0);
-                art.transcriptIcon(56,56,Paper.WHITE);
-                art.canvas=null;break;
             case COPY:
                 canvas.drawRoundRect(45,43,76,79,3,3,ink);
                 path.moveTo(35,67);path.lineTo(35,33);path.lineTo(64,33);

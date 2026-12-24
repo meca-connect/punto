@@ -10,6 +10,7 @@ abstract class Paper {
     final Viewport view=new Viewport();
     float visibleHeight=1748;
     String title="";
+    boolean transcriptVisible;
     static final int MID=BAR/2;
     static int tool(float x, float y) {
         if (y<4 || y>=BAR-4) return -1;
@@ -74,7 +75,7 @@ abstract class Paper {
         line(0xffaaaaaa,2,412,37,412,87);
         for(int id=0;id<X.length;id++) {
             int x=X[id],y=MID;
-            boolean active=(id==(eraser?RUBBER:PEN));
+            boolean active=(id==(eraser?RUBBER:PEN))||(id==TRANSCRIPT&&transcriptVisible);
             boolean off=(id==UNDO && page.cursor==0) || (id==REDO && page.cursor==page.strokes.size());
             int c=off?0xffb0b0b0:active?WHITE:BLACK;
             if(active)box(x-39,y-39,78,78,9,BLACK,0);
