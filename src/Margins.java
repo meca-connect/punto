@@ -16,6 +16,7 @@ final class Margins {
     Margins(){
         p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.MONOSPACE);p.setTextSize(30);
     }
+    void colors(ColorFilter filter){p.setColorFilter(filter);}
     static float bubbleY(float height){return height-76;}
     void insights(int n,boolean fresh){
         count=n>99?"99+":n<10?"0"+n:""+n;unread=fresh;
@@ -27,9 +28,9 @@ final class Margins {
         travel=track-length;
         top=40+(range<=0?0:(float)(travel*(v.top-page.startY)/range));
     }
-    void draw(Canvas c,Ink.Page page,Viewport v,int bar,float scale,float h){
+    void draw(Canvas c,Ink.Page page,Viewport v,float scale,float h){
         layout(page,v,h);
-        c.save();c.translate(0,bar);c.scale(scale,scale);
+        c.save();c.scale(scale,scale);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xffbbbbbb);c.drawRect(W-25,40,W-22,h-40,p);
         if(travel>0){

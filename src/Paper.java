@@ -4,13 +4,12 @@ package mx.punto;
 abstract class Paper {
     static final int W=1404, BAR=124, STEP=60, BLACK=0xff111111, WHITE=0xffffffff;
     static final int PEN=0, RUBBER=1, UNDO=2, REDO=3, NOTES=4, ARCHIVE=5,
-                     PLUS=6, SUMMARY=7, TRANSCRIPT=8;
-    static final int[] X={254,354,470,570,838,1234,1330,1138,1042};
+                     PLUS=6, SUMMARY=7;
+    static final int[] X={254,354,470,570,854,1210,1330,1100};
     static final int WIFI=658;
     final Viewport view=new Viewport();
     float visibleHeight=1748;
     String title="";
-    boolean transcriptVisible;
     static final int MID=BAR/2;
     static int tool(float x, float y) {
         if (y<4 || y>=BAR-4) return -1;
@@ -53,15 +52,10 @@ abstract class Paper {
         box(0,0,W,BAR,0,WHITE,0);
         brand();
         line(BLACK,2,24,BAR-2,W-24,BAR-2);
-        for(int x:new int[]{195,998,1282})line(0xffaaaaaa,2,x,37,x,87);
+        for(int x:new int[]{195,1040,1270})line(0xffaaaaaa,2,x,37,x,87);
     }
     final void barTitle(String name){
         text(name,X[NOTES]-14,MID,BLACK,name.length()>16?27:TITLE_SIZE);
-    }
-    final void transcriptIcon(int x,int y,int c){
-        line(c,5,x-19,y-12,x-19,y-21,x+19,y-21,x+19,y-12);
-        line(c,5,x,y-21,x,y+21);
-        line(c,5,x-9,y+21,x+9,y+21);
     }
     final void archiveIcon(int x,int y,int c){
         box(x-24,y-19,48,12,2,c,4);
@@ -75,7 +69,7 @@ abstract class Paper {
         line(0xffaaaaaa,2,412,37,412,87);
         for(int id=0;id<X.length;id++) {
             int x=X[id],y=MID;
-            boolean active=(id==(eraser?RUBBER:PEN))||(id==TRANSCRIPT&&transcriptVisible);
+            boolean active=(id==(eraser?RUBBER:PEN));
             boolean off=(id==UNDO && page.cursor==0) || (id==REDO && page.cursor==page.strokes.size());
             int c=off?0xffb0b0b0:active?WHITE:BLACK;
             if(active)box(x-39,y-39,78,78,9,BLACK,0);
@@ -105,8 +99,6 @@ abstract class Paper {
                 case NOTES:
                     line(c,4,x-10,y-5,x,y+5,x+10,y-5);
                     break;
-                case TRANSCRIPT:
-                    transcriptIcon(x,y,c);break;
                 case SUMMARY:
                     for(int n=-1;n<=1;n++){
                         box(x-24,y+n*16-3,6,6,1,c,0);

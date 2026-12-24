@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(dir=build.build) as tmp:
         manifest=(root/'AndroidManifest.xml').read_text().replace('package="mx.punto"',f'package="{name}"').replace('".Notebook"','"mx.punto.Notebook"').replace('android:label="Hitch Scroll"','android:label="Hitch Scroll test"')
         Path('AndroidManifest.xml').write_text(manifest)
         f=Path('src/Notebook.java')
-        f.write_text(f.read_text(encoding='utf8').replace('setContentView(root);','sheet.fast=false;setContentView(root);sheet.postDelayed(()->new Smoke(sheet).run(getIntent().getIntExtra("phase",0)),300);'),encoding='utf8')
+        f.write_text(f.read_text(encoding='utf8').replace('orientation.enable();','orientation.onOrientationChanged(0);').replace('setContentView(root);','sheet.fast=false;setContentView(root);sheet.postDelayed(()->new Smoke(sheet).run(getIntent().getIntExtra("phase",0)),300);'),encoding='utf8')
         build.apk()
         result=usb('install',str(build.dist/'Punto.apk'))
         if 'Success' not in result:raise RuntimeError(result)

@@ -14,7 +14,7 @@ final class Markdown {
     private static void apply(SpannableStringBuilder out,int start,Object span){
         if(out.length()>start)out.setSpan(span,start,out.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
-    static void inline(SpannableStringBuilder out,String line){
+    static void inline(SpannableStringBuilder out,String line,ScreenTheme theme){
         Matcher match=INLINE.matcher(line);
         int offset=0;
         while(match.find()){
@@ -24,7 +24,7 @@ final class Markdown {
             out.append(match.group(group));
             switch(group){
                 case 1: apply(out,start,new TypefaceSpan("monospace"));
-                        apply(out,start,new BackgroundColorSpan(0xffeeeeee));break;
+                        apply(out,start,new BackgroundColorSpan(theme.shade));break;
                 case 2: case 3: apply(out,start,new StyleSpan(Typeface.BOLD));break;
                 case 4: apply(out,start,new StrikethroughSpan());break;
                 case 5: case 6: apply(out,start,new StyleSpan(Typeface.ITALIC));break;
@@ -35,6 +35,9 @@ final class Markdown {
         out.append(line,offset,line.length());
     }
     static CharSequence render(String source,int size){
+        return render(source,size,ScreenTheme.LIGHT);
+    }
+    static CharSequence render(String source,int size,ScreenTheme theme){
         SpannableStringBuilder out=new SpannableStringBuilder();
         boolean code=false,space=false;
         String[] lines=source.split("\\r?\\n");
@@ -61,28 +64,28 @@ final class Markdown {
             int start=out.length();
             if(code){
                 out.append(line);apply(out,start,new TypefaceSpan("monospace"));
-                apply(out,start,new BackgroundColorSpan(0xffeeeeee));continue;
+                apply(out,start,new BackgroundColorSpan(theme.shade));continue;
             }
             Matcher heading=HEADING.matcher(line),item=ITEM.matcher(line);
             if(heading.matches()){
                 int level=heading.group(1).length();
-                inline(out,heading.group(2));
+                inline(out,heading.group(2),theme);
                 apply(out,start,new RelativeSizeSpan(level==1?1.75f:level==2?1.25f:1.08f));
                 apply(out,start,new StyleSpan(Typeface.BOLD));
             }else if(line.startsWith("> ")){
-                inline(out,line.substring(2));
-                apply(out,start,new QuoteSpan(Paper.BLACK));
+                inline(out,line.substring(2),theme);
+                apply(out,start,new QuoteSpan(theme.ink));
                 apply(out,start,new LeadingMarginSpan.Standard(size/2));
             }else if(item.matches()){
                 String box=item.group(2),prefix=item.group(1);
                 if(box!=null)out.append(box.equals(" ")?"☐  ":"☑  ");
                 else out.append(prefix.length()==1?"•  ":prefix+"  ");
                 int body=out.length();
-                inline(out,item.group(3));
+                inline(out,item.group(3),theme);
                 if(box!=null&&!box.equals(" "))apply(out,body,new StrikethroughSpan());
                 apply(out,start,new LeadingMarginSpan.Standard(0,size));
             }else if(line.equals("---"))out.append("────────");
-            else inline(out,line);
+            else inline(out,line,theme);
         }
         return out;
     }

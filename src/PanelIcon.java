@@ -8,7 +8,7 @@ import android.content.Context;
 /** Shared geometry and touch targets for the library and document reader. */
 final class PanelIcon extends View {
     enum Mark {
-        FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
+        MOON("Dark mode"), SUN("Light mode"), FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
         COPY("Copy Markdown"), SAVE("Save .md"),
         BACK("Back"), MORE("More"), UPDATE("Update"), READING("Updating"),
         CONNECT("Connect ChatGPT"), RESUME("Resume automatic updates");
@@ -52,6 +52,19 @@ final class PanelIcon extends View {
         ink.setColor(!isEnabled()||isPressed()?0xff999999:Paper.BLACK);
         path.rewind();
         switch(mark){
+            case MOON:
+                path.moveTo(57,32);
+                path.cubicTo(24,30,22,81,56,81);
+                path.cubicTo(68,81,76,74,80,65);
+                path.cubicTo(58,68,45,50,57,32);
+                canvas.drawPath(path,ink);break;
+            case SUN:
+                canvas.drawCircle(56,56,13,ink);
+                for(int i=0;i<8;i++){
+                    canvas.drawLine(56,30,56,34,ink);
+                    canvas.rotate(45,56,56);
+                }
+                break;
             case FIND:
                 canvas.drawCircle(51,51,17,ink);
                 canvas.drawLine(64,64,79,79,ink);break;

@@ -32,13 +32,13 @@ final class SummaryPanel extends Dialog {
     volatile boolean disposed;
     SummaryPanel(Notebook a,Notebook.Sheet s){this(a,s,new PlanHttp());}
     SummaryPanel(Notebook a,Notebook.Sheet s,PlanHttp h){
-        super(a,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        super(a,s.theme.dialog);
         sheet=s;owner=a;http=h;
     }
     int px(int n){return Math.round(sheet.barScale*n);}
     TextView label(String value,int size,boolean bold){
         TextView v=new TextView(getContext());
-        v.setText(value);v.setTextColor(Color.BLACK);
+        v.setText(value);v.setTextColor(sheet.theme.ink);
         v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(size));
         v.setGravity(Gravity.CENTER_VERTICAL);
         if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);
@@ -58,7 +58,7 @@ final class SummaryPanel extends Dialog {
         super.onCreate(state);
         feed=owner.actions;id=sheet.current;
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);
+        root.setBackgroundColor(sheet.theme.paper);
         top=new PanelBar(root,sheet,this::dismiss);
         updateButton=top.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.UPDATE,()->{
             if(busy||login==null)return;
@@ -67,10 +67,11 @@ final class SummaryPanel extends Dialog {
             else feed.refresh(id);
         });
         top.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.MORE,this::options);
+        LinearLayout body=new TurningBody(root,sheet).content;
         scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
         thread.setOrientation(LinearLayout.VERTICAL);thread.setPadding(px(52),0,px(52),0);scroll.addView(thread);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout base=row(root,108);
+        body.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout base=row(body,108);
         status=label("",29,false);status.setPadding(px(56),0,px(56),0);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
         status.setOnClickListener(v->{if(owner.wifi.warning())owner.wifi.settings();});
         setContentView(root);
@@ -99,7 +100,7 @@ final class SummaryPanel extends Dialog {
     }
     void options(){
         boolean active=feed.enabled(id);
-        new AlertDialog.Builder(getContext())
+        new AlertDialog.Builder(getContext(),sheet.theme.alert)
             .setItems(new String[]{"Markdown","History",active?"Pause this scroll":"Resume this scroll",
                 "ChatGPT account","Plan usage","Wi-Fi","Save scroll","Share PDF",
                 sheet.prefs.getBoolean("fingerErase",true)?"Disable finger erase":"Enable finger erase"},(d,i)->{
@@ -121,10 +122,10 @@ final class SummaryPanel extends Dialog {
     void archive(boolean history){
         String title=sheet.nameOf(id)+(history?" - History":"");
         String md=history?feed.historyMarkdown(id):text();
-        Dialog reader=new Dialog(owner,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        Dialog reader=new Dialog(owner,sheet.theme.dialog);
         preview=reader;
         LinearLayout root=new LinearLayout(reader.getContext());
-        root.setBackgroundColor(Color.WHITE);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(sheet.theme.paper);root.setOrientation(LinearLayout.VERTICAL);
         PanelBar header=new PanelBar(root,sheet,reader::dismiss);
         header.heading(history?"History":"Markdown");
         header.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.COPY,()->{
@@ -133,9 +134,9 @@ final class SummaryPanel extends Dialog {
         });
         header.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.SAVE,()->owner.exportActions(title,md));
         ScrollView sc=new ScrollView(getContext());
-        root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+        new TurningBody(root,sheet).content.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         TextView raw=label("",31,false);
-        raw.setText(Markdown.render(md,px(31)));raw.setLineSpacing(px(5),1);
+        raw.setText(Markdown.render(md,px(31),sheet.theme));raw.setLineSpacing(px(5),1);
         raw.setPadding(px(64),px(42),px(64),px(42));raw.setTypeface(Typeface.DEFAULT);
         raw.setTextIsSelectable(true);sc.addView(raw);
         reader.setContentView(root);reader.show();
@@ -157,7 +158,7 @@ final class SummaryPanel extends Dialog {
     }
     TextView block(String text,int size,boolean bold){
         TextView v=label(text,size,bold);
-        v.setText(Markdown.render(text,px(size)));
+        v.setText(Markdown.render(text,px(size),sheet.theme));
         v.setPadding(px(10),px(bold?32:12),px(12),px(10));
         thread.addView(v,-1,-2);return v;
     }
@@ -178,6 +179,13 @@ final class SummaryPanel extends Dialog {
         if(summary.isEmpty())summary=reading?"Reading handwriting…":!feed.enabled(id)?"Paused":
             "Circle key phrases. Star important tasks.";
         TextView para=block(summary,37,false);para.setLineSpacing(px(8),1);
+        if(Diagram.present(doc)){
+            SpannableStringBuilder diagrams=new SpannableStringBuilder();
+            DiagramSpan.append(diagrams,doc,px(31),px(1250));
+            TextView drawing=label("",31,false);drawing.setText(diagrams);
+            drawing.setGravity(Gravity.CENTER_HORIZONTAL);
+            thread.addView(drawing,-1,-2);
+        }
         transcriptToggle=transcriptText=null;
         String transcript=doc.optString("transcript");
         if(!transcript.isEmpty()){
@@ -193,7 +201,7 @@ final class SummaryPanel extends Dialog {
             JSONObject mark=marks.optJSONObject(i);
             TextView v=block((mark.optBoolean("starred")?"★   ":"○   ")+mark.optString("text"),35,true);
             v.setPadding(px(18),px(17),px(18),px(17));v.setMinHeight(px(86));
-            v.setBackgroundColor(0xffeeeeee);v.setOnClickListener(view->visit(mark));
+            v.setBackgroundColor(sheet.theme.shade);v.setOnClickListener(view->visit(mark));
         }
         JSONArray insights=doc.optJSONArray("insights");
         if(insights!=null&&insights.length()>0){
@@ -219,14 +227,14 @@ final class SummaryPanel extends Dialog {
             boolean star=t.optBoolean("starred");
             LinearLayout item=new LinearLayout(getContext());item.setGravity(Gravity.CENTER_VERTICAL);
             CheckBox box=new CheckBox(getContext());box.setChecked(t.optBoolean("done"));
-            box.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+            box.setButtonTintList(android.content.res.ColorStateList.valueOf(sheet.theme.ink));
             box.setContentDescription(t.optString("text"));
             box.setOnCheckedChangeListener((v,on)->{feed.checked(id,t,on);render(false);});
             item.addView(box,px(92),px(104));
             TextView body=label((star?"★   ":"")+t.optString("text"),36,star);
             if(t.optBoolean("done")){
                 body.setPaintFlags(body.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
-                body.setTextColor(0xff666666);
+                body.setTextColor(sheet.theme.muted);
             }
             body.setPadding(px(10),px(17),px(10),px(17));body.setMinHeight(px(96));
             body.setOnClickListener(v->visit(t));
@@ -256,13 +264,13 @@ final class SummaryPanel extends Dialog {
         String text=q.optString("q"),reply=q.optString("answer");
         LinearLayout card=new LinearLayout(getContext());card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(px(26),px(12),px(26),px(12));
-        GradientDrawable frame=new GradientDrawable();frame.setColor(Color.WHITE);frame.setStroke(px(2),0xff888888);
+        GradientDrawable frame=new GradientDrawable();frame.setColor(sheet.theme.paper);frame.setStroke(px(2),0xff888888);
         card.setBackground(frame);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,px(12),0,px(12));
         thread.addView(card,lp);
         TextView prompt=label("",35,true);prompt.setMinHeight(px(80));card.addView(prompt,-1,-2);
         TextView answer=label(reply.isEmpty()?"No reliable answer.":reply,33,false);
-        if(!reply.isEmpty())answer.setText(Markdown.render(reply,px(33)));
+        if(!reply.isEmpty())answer.setText(Markdown.render(reply,px(33),sheet.theme));
         answer.setPadding(px(48),0,0,px(20));answer.setTextIsSelectable(true);card.addView(answer,-1,-2);
         Runnable refresh=()->{
             boolean open=expanded.contains(text);
@@ -288,7 +296,7 @@ final class SummaryPanel extends Dialog {
             owner.runOnUiThread(()->{
                 if(disposed)return;
                 failed=unsuccessful;busy=false;
-                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id,false);
+                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
                 render(false);
                 if(!text.isEmpty())status.setText(text);
                 if(showAccount&&!failed){showAccount=false;accounts();}
@@ -307,7 +315,7 @@ final class SummaryPanel extends Dialog {
         if(ids.isEmpty()){signIn(null);return;}
         names.add("Add ChatGPT account");
         if(vault.current()!=null && vault.current().has("access_token"))names.add("Sign out of active account");
-        new AlertDialog.Builder(getContext()).setTitle(PlanLogin.label(vault.current()))
+        new AlertDialog.Builder(getContext(),sheet.theme.alert).setTitle(PlanLogin.label(vault.current()))
                 .setItems(names.toArray(new String[0]),(d,i)->{
                     if(i<=ids.size())signIn(i==ids.size()?null:ids.get(i));
                     else work("Signing out…",()->login.logout()?"Signed out.":
@@ -322,7 +330,7 @@ final class SummaryPanel extends Dialog {
     }
     void signIn(String prior){
         if(!online())return;
-        new AlertDialog.Builder(getContext()).setTitle("Automatic summaries")
+        new AlertDialog.Builder(getContext(),sheet.theme.alert).setTitle("Automatic summaries")
             .setMessage("Hitch Scroll sends images of active writing to OpenAI on your ChatGPT plan, including typed text and off-screen handwriting. Luna can send the same images for a second read by Terra or Astra, using more plan allowance. Scrolling down, tapping refresh or pausing for five seconds after an edit can trigger transcription and summaries. Use the three-dot menu to pause a scroll.")
             .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->authorize(prior)).show();
     }

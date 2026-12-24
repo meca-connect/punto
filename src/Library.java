@@ -23,7 +23,7 @@ final class Library extends Dialog {
         this(context,sheet,false);
     }
     Library(Context context,Notebook.Sheet sheet,boolean trash){
-        super(context,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        super(context,sheet.theme.dialog);
         this.trash=trash;
         this.sheet=sheet;
         scale=sheet.barScale;
@@ -31,7 +31,7 @@ final class Library extends Dialog {
     }
     int px(int n){return Math.round(scale*n);}
     private TextView label(String text,int size,boolean bold) {
-        TextView t=new TextView(getContext());t.setText(text);t.setTextColor(BLACK);
+        TextView t=new TextView(getContext());t.setText(text);t.setTextColor(sheet.theme.ink);
         t.setGravity(Gravity.CENTER);
         t.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(size));
@@ -40,10 +40,11 @@ final class Library extends Dialog {
     private boolean markdown;
     private LinearLayout root;
     PanelBar top;
+    PanelIcon themeButton;
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         root=new LinearLayout(getContext());
-        root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(WHITE);
+        root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(sheet.theme.paper);
         setContentView(root);display(false);
         sheet.feed().listener=()->{if(!closed&&markdown)display(true);};
     }
@@ -60,6 +61,11 @@ final class Library extends Dialog {
         top=new PanelBar(root,sheet,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
         if(trash)top.heading("Archive");
         else{
+            themeButton=top.icon(350,sheet.theme.dark?PanelIcon.Mark.SUN:PanelIcon.Mark.MOON,()->{
+                sheet.toggleDark();
+                root.setBackgroundColor(sheet.theme.paper);
+                display(markdown);
+            });
             top.tab(536,"Scrolls",!md,()->display(false));
             top.tab(X[NOTES]-14,"Markdown",md,()->display(true));
             top.icon(X[SUMMARY],PanelIcon.Mark.FIND,()->{dismiss();sheet.findInk();});
@@ -72,12 +78,13 @@ final class Library extends Dialog {
                 }catch(Exception ignored){}
             });
         }
+        LinearLayout body=new TurningBody(root,sheet).content;
         ArrayList<Integer> ids=new ArrayList<>();
         if(!trash&&!md)ids.add(0);
         for(int id=sheet.total;id>0;id--)if(!sheet.deleted(id)&&sheet.trashed(id)==trash&&
             (!md||!sheet.feed().typed(id).isEmpty()||sheet.feed().hasContent(sheet.feed().document(id))))ids.add(id);
         if(ids.isEmpty()){
-            root.addView(label(md?"No summaries yet":"Archive is empty",40,false),new LinearLayout.LayoutParams(-1,0,1));
+            body.addView(label(md?"No summaries yet":"Archive is empty",40,false),new LinearLayout.LayoutParams(-1,0,1));
             return;
         }
         if(md){
@@ -90,17 +97,17 @@ final class Library extends Dialog {
                     TextView v=recycled instanceof TextView?(TextView)recycled:label("",31,false);
                     v.setGravity(Gravity.START);v.setTypeface(Typeface.DEFAULT);
                     v.setPadding(px(64),px(42),px(64),px(42));v.setLineSpacing(px(5),1);
-                    v.setText(Markdown.render(sheet.feed().markdown(ids.get(i)),px(31)));return v;
+                    v.setText(Markdown.render(sheet.feed().markdown(ids.get(i)),px(31),sheet.theme));return v;
                 }
             });
             list.setOnItemClickListener((p,v,i,id)->{dismiss();sheet.switchTo((int)id);});
-            root.addView(list,new LinearLayout.LayoutParams(-1,0,1));return;
+            body.addView(list,new LinearLayout.LayoutParams(-1,0,1));return;
         }
-        if(trash)root.addView(label("Hold to restore    /    × to delete",32,false),-1,px(94));
+        if(trash)body.addView(label("Hold to restore    /    × to delete",32,false),-1,px(94));
         GridView grid=new GridView(getContext());
         grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(px(390));grid.setHorizontalSpacing(px(36));grid.setVerticalSpacing(px(34));
         grid.setPadding(px(42),0,px(42),px(40));grid.setClipToPadding(false);
-        grid.setBackgroundColor(WHITE);grid.setSelector(new android.graphics.drawable.ColorDrawable(WHITE));
+        grid.setBackgroundColor(sheet.theme.paper);grid.setSelector(new android.graphics.drawable.ColorDrawable(sheet.theme.paper));
         grid.setAdapter(new BaseAdapter(){
             public int getCount(){return ids.size();}
             public Integer getItem(int position){return ids.get(position);}
@@ -111,7 +118,7 @@ final class Library extends Dialog {
             }
         });
         // Each card owns its tap and hold targets. A grid scroll cancels both.
-        root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        body.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
     }
     private final class Card extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -121,6 +128,7 @@ final class Library extends Dialog {
         static final int HOLD_MS=550;
         Card(){
             super(Library.this.getContext());
+            p.setColorFilter(sheet.theme.display.getColorFilter());
             setOnClickListener(v->{if(!trash&&!closed){dismiss();sheet.switchTo(id);}});
             setOnLongClickListener(v->{
                 if(id<=0||closed)return false;

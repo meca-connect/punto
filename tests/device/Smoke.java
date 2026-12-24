@@ -21,7 +21,7 @@ final class Smoke {
         PointerCoords[] c=new PointerCoords[n];
         PointerProperties[] p=new PointerProperties[n];
         for(int i=0;i<n;i++){
-            c[i]=new PointerCoords();c[i].x=xy[2*i]*s.scale;c[i].y=xy[2*i+1]*s.scale+s.barPx;
+            c[i]=new PointerCoords();c[i].x=xy[2*i]*s.scale;c[i].y=xy[2*i+1]*s.scale;
             c[i].pressure=0.5f;p[i]=new PointerProperties();p[i].id=i;p[i].toolType=type;
         }
         time+=35;
@@ -48,7 +48,7 @@ final class Smoke {
     boolean typingTested;
     void afterEditor(int retries,Runnable task){
         after(100,()->{
-            if(s.typing.editor==null){task.run();return;}
+            if(s.typing.editor==null&&s.hasWindowFocus()){task.run();return;}
             check(retries>0,"keyboard dialog did not close");
             afterEditor(retries-1,task);
         });
@@ -68,8 +68,9 @@ final class Smoke {
                 check(s.page.cursor==2&&!s.page.shown(0),"replace text");
                 s.toolTap(Paper.UNDO,false);check(s.feed().markdown(1).contains("Árbol"),"undo typing");
                 s.toolTap(Paper.UNDO,false);check(!s.feed().markdown(1).contains("Árbol"),"remove typing");
-                check(s.typing.key(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_G))&&
-                      s.typing.field.getText().toString().equals("g"),"keyboard first letter");
+                check(s.typing.key(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_G)),
+                    "keyboard start, tracking="+s.tracking+" live="+(s.live!=null));
+                check(s.typing.field.getText().toString().equals("g"),"keyboard first letter");
                 s.typing.editor.dismiss();typingTested=true;
                 afterEditor(25,()->run(1));
             });
@@ -100,15 +101,20 @@ final class Smoke {
             tap(list,0,true);
             check(archive.confirmation!=null&&archive.confirmation.isShowing(),"archive cross shows confirmation");
             archive.confirmation.cancel();
-            after(180,()->{
-                check(s.trashed(1)&&!s.deleted(1),"cancel preserves archive");
-                long start=android.os.SystemClock.uptimeMillis();
-                press(list,0,false,ACTION_DOWN,start);
-                after(750,()->{
-                    check(!archive.isShowing()&&s.current==1&&!s.trashed(1),"hold restores");
-                    restored=true;run(2);
-                });
-            });
+            after(250,()->holdRestoredCard(archive,list,20));
+        });
+    }
+    void holdRestoredCard(Library archive,GridView list,int retries){
+        if(!list.hasWindowFocus()||list.isLayoutRequested()){
+            check(retries>0,"archive focus after cancelling deletion");
+            after(100,()->holdRestoredCard(archive,list,retries-1));return;
+        }
+        check(s.trashed(1)&&!s.deleted(1),"cancel preserves archive");
+        long start=android.os.SystemClock.uptimeMillis();
+        press(list,0,false,ACTION_DOWN,start);
+        after(750,()->{
+            check(!archive.isShowing()&&s.current==1&&!s.trashed(1),"hold restores");
+            restored=true;run(2);
         });
     }
     void deleteGestures(){
@@ -204,7 +210,7 @@ final class Smoke {
                 Bitmap screen=Bitmap.createBitmap(s.getWidth(),s.getHeight(),Bitmap.Config.ARGB_8888);
                 Canvas output=new Canvas(screen);
                 s.onDraw(output);
-                int mx=(int)((Paper.W-24)*s.scale),my=s.barPx+(int)(s.art.visibleHeight*.8*s.scale);
+                int mx=(int)((Paper.W-24)*s.scale),my=(int)(s.art.visibleHeight*.8*s.scale);
                 check((screen.getPixel(mx,my)&255)<90,"right thumb during movement");
                 event(ACTION_POINTER_UP|256,1,185,100,405,100);
                 event(ACTION_UP,1,185,100);

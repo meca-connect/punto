@@ -36,8 +36,8 @@ final class InkTiles {
         int y0=Math.max(0,top)/EDGE, y1=(Math.min(bottom,mask.getHeight())-1)/EDGE;
         for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++) changed[y*columns+x]=true;
     }
-    void draw(Canvas out,int bar){
-        if(!out.isHardwareAccelerated()){out.drawBitmap(mask,0,bar,null);return;}
+    void draw(Canvas out,Paint display){
+        if(!out.isHardwareAccelerated()){out.drawBitmap(mask,0,0,display);return;}
         for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
             int k=columns*j+i,x=EDGE*i,y=EDGE*j;
             if(changed[k]) {
@@ -49,7 +49,7 @@ final class InkTiles {
                 copier.setBitmap(null);
                 changed[k]=false;
             }
-            out.drawBitmap(images[k],x,bar+y,null);
+            out.drawBitmap(images[k],x,y,display);
         }
     }
 }

@@ -51,13 +51,14 @@ final class Typing {
         double x=index<0?Math.max(104,Math.min(left-sheet.camera.left,Paper.W-440))+sheet.camera.left:left;
         double y=index<0&&sheet.titleBox.enabled?Math.max(268,top):top;
         int width=index<0?(int)(sheet.camera.left+Paper.W-80-x):(int)Ink.x(sheet.page.strokes.get(index).at(1));
-        EditText input=field=new EditText(sheet.getContext());
+        AlertDialog.Builder builder=new AlertDialog.Builder(sheet.getContext(),sheet.theme.alert);
+        EditText input=field=new EditText(builder.getContext());
         input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,40*sheet.barScale);
-        input.setTextColor(Color.BLACK);input.setHint("Type here");
+        input.setTextColor(sheet.theme.ink);input.setHint("Type here");
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
         input.setMinLines(2);input.setMaxLines(7);input.setText(initial);input.setSelection(input.length());
-        AlertDialog.Builder builder=new AlertDialog.Builder(sheet.getContext()).setView(input)
+        builder.setView(input)
             .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                 String value=input.getText().toString();
                 if(sheet.current!=id||value.equals(initial)||value.trim().isEmpty())return;

@@ -190,7 +190,6 @@ class ActionFeed {
         catch(JSONException ignored){}
     }
     void notifyView(){
-        if(owner.strip!=null)owner.strip.update();
         if(listener!=null)listener.run();
     }
     private long now(){return SystemClock.uptimeMillis();}
@@ -227,7 +226,6 @@ class ActionFeed {
         }
         versions.put(id,versions.getOrDefault(id,0)+1);
         errors.remove(id);pending.edit(id,now(),UpdateQueue.PAUSE);schedule(0);
-        if(id==sheet.current&&owner.strip!=null)owner.strip.pending();
     }
     void removed(int id){
         versions.put(id,versions.getOrDefault(id,0)+1);
@@ -268,20 +266,9 @@ class ActionFeed {
         prefs.edit().remove("track."+id).remove("include."+id).remove("fast."+id).remove("live."+id).remove("account."+id).apply();
         status="";
     }
-    void opened(int id,boolean transcript){
-        if(sheet.readError||sheet.page.cursor==0||!track(id))return;
-        JSONObject doc=document(id);
-        boolean missing=transcript&&!doc.has("transcript");
-        if(processing==id){
-            // A background revision check may have started before T was pressed.
-            if(missing&&doc.has("revision")&&!repeat.contains(id)){
-                repeat.add(id);
-                pending.now(id,now());
-            }
-            return;
-        }
-        if(missing&&doc.has("revision"))repeat.add(id);
-        if(missing||pending.contains(id)||!doc.has("summary")){
+    void opened(int id){
+        if(sheet.readError||sheet.page.cursor==0||processing==id||!track(id))return;
+        if(pending.contains(id)||!document(id).has("summary")){
             pending.now(id,now());notifyView();start();
         }
     }

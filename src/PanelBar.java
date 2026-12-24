@@ -69,6 +69,12 @@ final class PanelBar extends FrameLayout {
             addView(marker,params);
         }
     }
+    @Override public void draw(Canvas c){
+        if(!sheet.theme.dark){super.draw(c);return;}
+        int state=c.saveLayer(0,0,getWidth(),getHeight(),sheet.theme.display);
+        super.draw(c);
+        c.restoreToCount(state);
+    }
     @Override protected void onDraw(Canvas c){
         c.save();
         c.translate(barOrigin(getWidth(),scale),0);c.scale(scale,scale);

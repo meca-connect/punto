@@ -15,7 +15,6 @@ final class PanelSmoke {
     final Stub stub=new Stub();
     final ActionFeed feed;
     int rounds;
-    final Viewport before=new Viewport();
     static void ok(boolean b,String why){if(!b)throw new AssertionError(why);}
     static final class Stub extends PlanHttp {
         boolean disconnected=true,failOnce;
@@ -210,53 +209,31 @@ final class PanelSmoke {
                     feed.prefs.edit().putString("kept.2","Private kept text").apply();
                     ok(!panel.text().contains("Private kept text")&&feed.historyMarkdown(2).contains("Private kept text"),"private kept");
                     ok(new ActionFeed(a,sheet).markdown(2).contains("[x]"),"disk persistence");
-                    panel.dismiss();
-                    ok(sheet.hitTool(Paper.X[Paper.TRANSCRIPT],Paper.MID)==Paper.TRANSCRIPT,"transcript button");
                     feed.document(2).put("diagrams",new JSONArray().put(DiagramSmoke.diagram()));
-                    before.copy(sheet.camera);
-                    sheet.toolTap(Paper.TRANSCRIPT,false);
-                    waitFor(4);return;
-                }else if(phase==4){
-                    // Focus returns asynchronously after dismissing the earlier summary dialog.
-                    if((!sheet.hasWindowFocus()||a.strip.isLayoutRequested()||a.strip.getHeight()==0)&&rounds<100){
-                        waitFor(4);return;
-                    }
-                    ok(a.strip.isShown()&&sheet.hasWindowFocus(),"strip and paper focused");
-                    ok(a.strip.body.isTextSelectable()&&a.strip.body.getText().toString().contains("[viernes?]"),"selectable live text");
-                    ok(sheet.getHeight()==a.strip.getTop()&&sheet.barPx==Paper.BAR&&sheet.scale==1,"paper geometry");
-                    android.text.Spanned content=(android.text.Spanned)a.strip.body.getText();
-                    ok(content.getSpans(0,content.length(),DiagramSpan.class).length==1&&
-                        a.strip.scroll.getScrollY()>0,"strip follows diagram");
+                    panel.render(false);
+                    android.text.Spanned content=(android.text.Spanned)((android.widget.TextView)panel.thread.getChildAt(2)).getText();
+                    ok(content.getSpans(0,content.length(),DiagramSpan.class).length==1,"summary diagram");
                     feed.document(2).remove("diagrams");
-                    ok(stub.requests==3&&feed.pending.isEmpty(),"no repeat scan for cached text");
-                    sheet.toolTap(Paper.TRANSCRIPT,false);
-                    waitFor(5);
-                }else if(phase==5){
-                    ok(!a.strip.isShown(),"T hides the strip");
-                    ok(sheet.camera.top==before.top&&sheet.camera.left==before.left&&
-                        sheet.camera.zoom==before.zoom,"T returns to the same ink");
+                    panel.dismiss();
+                    ok(sheet.getHeight()==a.paperBody.getHeight()&&sheet.hitTool(1042,Paper.MID)==-1,"full paper without T");
                     JSONObject old=feed.document(2);
                     old.remove("transcript");feed.save(2,old);
-                    feed.pause(2);feed.opened(2,true);
+                    feed.pause(2);feed.descended(2);
                     ok(feed.pending.isEmpty()&&!feed.repeat.contains(2),"paused backfill");
                     feed.prefs.edit().remove("paused.2").apply();
                     stub.disconnected=true;
-                    sheet.toolTap(Paper.TRANSCRIPT,false);waitFor(6);
-                }else if(phase==6){
-                    ok(stub.requests==3&&feed.pending.contains(2)&&feed.repeat.contains(2)&&
-                        a.strip.body.length()==0&&a.strip.status.length()>0,"offline backfill queued");
+                    feed.descended(2);feed.start();
+                    ok(stub.requests==3&&feed.pending.contains(2)&&feed.repeat.contains(2),"offline backfill queued");
                     stub.disconnected=false;stub.failOnce=true;feed.start();
-                    feed.opened(2,true);
-                    ok(feed.pending.isEmpty()&&a.strip.status.length()>0,"single backfill running");
-                    waitFor(7);
-                }else if(phase==7){
-                    ok(stub.requests==4&&feed.errors.containsKey(2)&&feed.repeat.contains(2)&&
-                        a.strip.status.length()>0,"failed backfill retained");
-                    feed.pending.now(2,0);feed.start();waitFor(8);
+                    feed.descended(2);
+                    ok(feed.pending.isEmpty(),"single backfill running");
+                    waitFor(4);
+                }else if(phase==4){
+                    ok(stub.requests==4&&feed.errors.containsKey(2)&&feed.repeat.contains(2),"failed backfill retained");
+                    feed.pending.now(2,0);feed.start();waitFor(5);
                 }else{
                     ok(stub.requests==5&&feed.pending.isEmpty()&&!feed.repeat.contains(2)&&
-                        a.strip.body.getText().toString().contains("Llamar a Ana"),"retry updates strip");
-                    sheet.toolTap(Paper.TRANSCRIPT,false);
+                        feed.markdown(2).contains("Llamar a Ana"),"retry updates Markdown");
                     Library library=new Library(a,sheet);library.show();library.display(true);
                     android.widget.ListView list=library.documents;
                     android.widget.TextView preview=(android.widget.TextView)list.getAdapter().getView(0,null,list);
@@ -276,15 +253,6 @@ final class PanelSmoke {
                     feed.purge(1);ok(!feed.historyMarkdown(1).contains("Only in Markdown"),"purge");
                     library.dismiss();
                     ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
-                    sheet.toolTap(Paper.TRANSCRIPT,false);
-                    int prior=sheet.page.cursor;
-                    Smoke pen=new Smoke(sheet);
-                    pen.event(0,2,130,280);pen.event(2,2,175,290);pen.event(1,2,220,300);
-                    ok(sheet.page.cursor==prior+1&&a.strip.isShown(),"write with transcript open");
-                    sheet.toolTap(Paper.UNDO,false);
-                    ok(a.strip.body.length()==0&&sheet.page.cursor==prior,"erase clears strip");
-                    sheet.switchTo(0);
-                    ok(!a.strip.isShown()&&a.strip.body.length()==0,"no transcript leak");
                     Log.i("PuntoCheck","PASS 4 · transcript, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline");
                 }
             }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}

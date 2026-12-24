@@ -97,6 +97,7 @@ final class DiagramSpan extends ReplacementSpan {
     }
     @Override public void draw(Canvas c,CharSequence content,int start,int end,float x,int top,int y,int bottom,Paint paint){
         c.save();c.translate(x,y-height);
+        pen.setColor(paint.getColor());
         pen.setStrokeWidth(Math.max(2,size*.09f));pen.setStrokeJoin(Paint.Join.ROUND);
         pen.setStyle(Paint.Style.STROKE);
         for(Path link:paths)c.drawPath(link,pen);

@@ -24,10 +24,10 @@ final class TitleBox {
         name=TextUtils.ellipsize(title,pen,R-L-80,TextUtils.TruncateAt.END).toString();
         hasInk=written(page);
     }
-    void draw(Canvas c,Viewport view,int bar,float scale){
+    void draw(Canvas c,Viewport view,float scale){
         if(!enabled||view.top>B)return;
-        c.save();c.clipRect(0,bar,c.getWidth(),c.getHeight());
-        c.translate(0,bar);c.scale(scale,scale);c.translate(view.x(0),view.y(0));
+        c.save();
+        c.scale(scale,scale);c.translate(view.x(0),view.y(0));
         pen.setStyle(Paint.Style.FILL);pen.setColor(Color.WHITE);c.drawRect(L,T,R,B,pen);
         pen.setColor(0xff888888);pen.setStrokeWidth(2);pen.setStyle(Paint.Style.STROKE);
         c.drawRect(L,T,R,B,pen);
