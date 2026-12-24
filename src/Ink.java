@@ -93,7 +93,7 @@ final class Ink {
             endX=Math.max(endX,s.originX+Math.max(0,s.scale-1)*Paper.W);
         }
         void rebuild(){
-            hidden.clear();recalc=true;
+            hidden.clear();recalc=true;indexed=0;
             startX=startY=endX=0;
             for(int i=0;i<strokes.size();i++){
                 Ink s=strokes.get(i);
@@ -103,32 +103,84 @@ final class Ink {
             }
         }
         boolean shown(int i){return !hidden.get(i) && strokes.get(i).targets==null;}
-        // Built once per eraser contact. The viewport cannot move during a pass.
-        private int[] nearby=new int[0];
-        private int nearbyCount;
+        // Conservative Y bounds in paint order. Include hidden strokes so undo
+        // and redo can reuse the ranges. Only branch edits truncate the index.
+        static final int BLOCK=32;
+        private double[] bounds=new double[0];
+        private int indexed;
+        boolean intersects(int first,double y0,double y1){
+            while(indexed<cursor){
+                int k=2*(indexed/BLOCK);
+                if(k==bounds.length)bounds=Arrays.copyOf(bounds,Math.max(16,k*2));
+                if(indexed%BLOCK==0){
+                    bounds[k]=Double.POSITIVE_INFINITY;
+                    bounds[k+1]=Double.NEGATIVE_INFINITY;
+                }
+                Ink s=strokes.get(indexed++);
+                if(s.targets==null){
+                    bounds[k]=Math.min(bounds[k],s.top());
+                    bounds[k+1]=Math.max(bounds[k+1],s.bottom());
+                }
+            }
+            int k=2*(first/BLOCK);
+            return bounds[k]<=y1&&bounds[k+1]>=y0;
+        }
+        // Each visible stroke belongs to one row. Expand the row's bounds for
+        // tall strokes that cross many rows. The viewport stays fixed during a pass.
+        private static final class Row {
+            int[] ids=new int[16];
+            int count;
+            float top,bottom;
+            void add(int id,float t,float b){
+                if(count==ids.length)ids=Arrays.copyOf(ids,count*2);
+                top=count==0?t:Math.min(top,t);
+                bottom=count==0?b:Math.max(bottom,b);
+                ids[count++]=id;
+            }
+        }
+        private final Row[] rows=new Row[16];
         void prepareErase(Viewport v,float height){
-            nearbyCount=0;
-            for(int i=cursor-1;i>=0;i--){
-                Ink s=strokes.get(i);
-                if(s.cut || s.text!=null || hidden.get(i) || !v.visible(s,height))continue;
-                if(nearbyCount==nearby.length)nearby=Arrays.copyOf(nearby,Math.max(128,nearbyCount*2));
-                nearby[nearbyCount++]=i;
+            for(Row row:rows)if(row!=null)row.count=0;
+            for(int first=0;first<cursor;first+=BLOCK){
+                if(!intersects(first,v.top,v.docY(height)))continue;
+                int end=Math.min(cursor,first+BLOCK);
+                for(int i=first;i<end;i++){
+                    Ink s=strokes.get(i);
+                    if(s.cut||s.text!=null||hidden.get(i)||!v.visible(s,height))continue;
+                    float t=v.y(s.top());
+                    int k=Math.max(0,Math.min(rows.length-1,(int)(t*rows.length/height)));
+                    if(rows[k]==null)rows[k]=new Row();
+                    rows[k].add(i,t,v.y(s.bottom()));
+                }
             }
         }
         boolean eraseNearby(Ink pass,Viewport v,float ax,float ay,float bx,float by,float radius){
+            return eraseNearby(pass,v,ax,ay,bx,by,radius,null);
+        }
+        boolean eraseNearby(Ink pass,Viewport v,float ax,float ay,float bx,float by,float radius,
+                            java.util.function.Consumer<Ink> removed){
             boolean hit=false;
-            for(int k=nearbyCount-1;k>=0;k--){
-                int i=nearby[k];
-                if(Vector.hit(strokes.get(i),v,ax,ay,bx,by,radius)){
-                    hidden.set(i);pass.targets.set(i);hit=true;
-                    nearby[k]=nearby[--nearbyCount];
+            float top=Math.min(ay,by)-radius,bottom=Math.max(ay,by)+radius;
+            for(Row row:rows){
+                if(row==null||row.count==0||row.bottom<top||row.top>bottom)continue;
+                for(int k=row.count-1;k>=0;k--){
+                    int i=row.ids[k];
+                    Ink s=strokes.get(i);
+                    if(Vector.hit(s,v,ax,ay,bx,by,radius)){
+                        hidden.set(i);pass.targets.set(i);hit=true;
+                        row.ids[k]=row.ids[--row.count];
+                        if(removed!=null)removed.accept(s);
+                    }
                 }
             }
             return hit;
         }
         void commit(Ink stroke) {
             if (stroke.targets==null ? stroke.size==0 : stroke.targets.isEmpty()) return;
-            strokes.subList(cursor, strokes.size()).clear();
+            if(cursor<strokes.size()){
+                strokes.subList(cursor, strokes.size()).clear();
+                indexed=Math.min(indexed,cursor-cursor%BLOCK);
+            }
             if(stroke.replaces>=0){hidden.set(stroke.replaces);recalc=true;}
             if(stroke.targets!=null)hidden.or(stroke.targets);
             includeFrame(stroke);

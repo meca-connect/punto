@@ -8,6 +8,46 @@ import javax.imageio.ImageIO;
 
 /** Run the real JNI core and page code on the desktop, using a reference Java2D surface. */
 final class Check extends Paper {
+    // Compare the acceleration structures with an exhaustive scan, including
+    // unusually long strokes, a negative origin, hidden ink and a redo branch.
+    static void indexedErase(){
+        java.util.Random random=new java.util.Random(3001);
+        Viewport v=new Viewport();
+        v.set(-430,1e8,1.25f);
+        Ink.Page page=new Ink.Page();
+        for(int i=0;i<1300;i++){
+            Ink s=new Ink(false,v);
+            int x=random.nextInt(W),y=random.nextInt(5400);
+            s.input(x,y,.7f,false);
+            s.input(x+30,i%23==0?40:y+80,.6f,true);
+            page.commit(s);
+        }
+        for(int pass=0;pass<4;pass++){
+            if(pass==1)for(int i=0;i<5;i++)page.undo();
+            if(pass==2){
+                Ink branch=new Ink(false,v);
+                branch.input(100,20,.7f,false);branch.input(100,1720,.7f,true);
+                page.commit(branch);
+            }
+            if(pass==3){page.rebuild();v.top+=1400;}
+            page.prepareErase(v,1748);
+            java.util.BitSet expected=new java.util.BitSet();
+            Ink eraser=Ink.erase();
+            int[] hits={0};
+            for(int j=0;j<40;j++){
+                float x=random.nextInt(W),y=random.nextInt(1748);
+                float u=x+random.nextInt(80),w=j%6==0?1700:y+36;
+                for(int i=0;i<page.cursor;i++){
+                    Ink s=page.strokes.get(i);
+                    if(!s.cut&&page.shown(i)&&v.visible(s,1748)&&Vector.hit(s,v,x,y,u,w,19))expected.set(i);
+                }
+                page.eraseNearby(eraser,v,x,y,u,w,19,s->hits[0]++);
+                assert expected.equals(eraser.targets)&&hits[0]==expected.cardinality();
+            }
+            page.commit(eraser);
+            if(pass==2){page.undo();page.redo();}
+        }
+    }
     private Graphics2D g;
     static final int H=1872;
     final BufferedImage front=new BufferedImage(W,H,BufferedImage.TYPE_INT_ARGB);
@@ -279,6 +319,8 @@ final class Check extends Paper {
         System.out.println("PASS: per-note timers, both note orders, off-screen ink pixels, erase/undo revisions");
     }
     public static void main(String[] args)throws Exception{
+        indexedErase();
+        System.out.println("PASS: indexed erasing matches exhaustive hit tests across undo, redo and branching");
         new Check().actions();
         new Check().continuous();
         new Check().run();

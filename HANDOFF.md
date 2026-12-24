@@ -1,6 +1,10 @@
-# Hitch Scroll 0.8.9 handoff
+# Hitch Scroll 0.8.10 handoff
 
 ## Current milestone
+
+The app skips off-screen runs of strokes, narrows eraser checks to intersecting rows and repaints only affected ink. The rail invalidates only the changed thumb area. Same-session wake and downward scrolls skip verified handwriting until an edit, retry or manual update. Cold starts still verify tracked files. The 220 ms save timer, file formats and firmware pen behavior are unchanged.
+
+Run `python tests/nomad.py --performance` for a disposable 10,000-stroke benchmark. It checks rendering equivalence and reports CPU timings separately from physical pen and display latency.
 
 Notebook observes Android's ACCELEROMETER_ROTATION and USER_ROTATION while resumed. A fixed angle disables the app's sensor listener and supersedes any sensor turn pending at pen-up. The app only reads these settings. BarSmoke injects locked and automatic modes in the disposable test package. Check the installed build with the sensor service to verify listener registration separately.
 

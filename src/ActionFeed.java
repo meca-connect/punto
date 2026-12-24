@@ -18,6 +18,9 @@ class ActionFeed {
     final HashMap<Integer,Integer> versions=new HashMap<>();
     final Runnable update=this::start;
     final UpdateQueue pending=new UpdateQueue();
+    // Only cache successful revision checks for this activity. A cold start
+    // still verifies files on disk, including edits interrupted by shutdown.
+    final BitSet verified=new BitSet();
     final LinkedHashMap<Integer,String> errors=new LinkedHashMap<>();
     final LinkedHashSet<Integer> repeat=new LinkedHashSet<>();
     boolean awake,busy,dead;
@@ -196,7 +199,7 @@ class ActionFeed {
     void resume(){
         awake=true;
         for(int id=1;id<=sheet.total;id++)
-            if(enabled(id)&&prefs.getBoolean("track."+id,false))pending.add(id,now());
+            if(!verified.get(id)&&enabled(id)&&prefs.getBoolean("track."+id,false))pending.add(id,now());
         schedule(2500);
     }
     void sleep(){
@@ -219,6 +222,7 @@ class ActionFeed {
         }
     }
     void edited(int id){
+        verified.clear(id);
         if(!track(id))return;
         if(processing==id){
             superseded=true;
@@ -228,6 +232,7 @@ class ActionFeed {
         errors.remove(id);pending.edit(id,now(),UpdateQueue.PAUSE);schedule(0);
     }
     void removed(int id){
+        verified.clear(id);
         versions.put(id,versions.getOrDefault(id,0)+1);
         pending.remove(id);repeat.remove(id);errors.remove(id);
         if(processing==id&&transport!=null)transport.close();
@@ -279,6 +284,7 @@ class ActionFeed {
         if((processing==id&&!superseded)||!track(id))return;
         JSONObject last=document(id);
         if(last.has("revision")&&!last.has("transcript"))repeat.add(id);
+        else if(verified.get(id)&&!repeat.contains(id))return;
         pending.now(id,now());errors.remove(id);schedule(0);
     }
     void refresh(int id){
@@ -304,6 +310,7 @@ class ActionFeed {
             status="Offline. Updates will resume when connected.";notifyView();return;
         }
         int id=pending.next();pending.remove(id);errors.remove(id);
+        verified.clear(id);
         // An interrupted backfill still needs a read even if the ink revision matches.
         boolean force=repeat.contains(id);
         sheet.flush();busy=true;processing=id;transport=h;superseded=false;
@@ -355,6 +362,7 @@ class ActionFeed {
                     repeat.remove(id);
                 }catch(Exception e){errors.put(id,"Could not update this section.");}
             }
+            if(!errors.containsKey(id)&&!repeat.contains(id))verified.set(id);
         }
         status=pending.isEmpty()?"Up to date.":"Waiting for edits to settle.";
         if(!errors.isEmpty()){

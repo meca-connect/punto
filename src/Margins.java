@@ -28,6 +28,22 @@ final class Margins {
         travel=track-length;
         top=40+(range<=0?0:(float)(travel*(v.top-page.startY)/range));
     }
+    // Do not union every pen lift with the full height of the right margin.
+    void updateRail(android.view.View sheet,Ink.Page page,Viewport v,float scale,float h){
+        float oldTop=top,oldEnd=top+length;
+        boolean visible=travel>0;
+        layout(page,v,h);
+        if(!visible&&travel<=0)return;
+        float end=top+length;
+        float start=Math.min(oldTop,top),stop=Math.max(oldEnd,end);
+        if(visible&&travel>0){
+            if(top==oldTop)start=Math.min(oldEnd,end);
+            if(end==oldEnd)stop=Math.max(oldTop,top);
+        }else if(visible){start=oldTop;stop=oldEnd;}
+        else{start=top;stop=end;}
+        if(start<stop)sheet.invalidate((int)((W-31)*scale)-2,(int)(start*scale)-2,
+            (int)((W-16)*scale)+2,(int)(stop*scale)+2);
+    }
     void draw(Canvas c,Ink.Page page,Viewport v,float scale,float h){
         layout(page,v,h);
         c.save();c.scale(scale,scale);

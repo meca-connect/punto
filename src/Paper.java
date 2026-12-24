@@ -39,10 +39,17 @@ abstract class Paper {
     }
     void stroke(Ink s){for(int i=0;i<s.size;i++) segment(s,i);}
     final void render(Ink.Page page, Ink damage) {
-        for (int n=0;n<page.cursor;n++){
-            Ink s=page.strokes.get(n);
-            if(page.shown(n) && view.visible(s,visibleHeight) && (damage==null || s.overlaps(damage)))
-                stroke(s);
+        renderRegion(page,view.left,view.top,view.docX(W),view.docY(visibleHeight),damage);
+    }
+    final void renderRegion(Ink.Page page,double left,double top,double right,double bottom,Ink damage){
+        for(int first=0;first<page.cursor;first+=Ink.Page.BLOCK){
+            if(!page.intersects(first,top,bottom))continue;
+            int end=Math.min(page.cursor,first+Ink.Page.BLOCK);
+            for(int n=first;n<end;n++){
+                Ink s=page.strokes.get(n);
+                if(page.shown(n)&&s.bottom()>=top&&s.top()<=bottom&&s.right()>=left&&s.left()<=right
+                    &&(damage==null||s.overlaps(damage)))stroke(s);
+            }
         }
     }
     void brand(){text("hitch.",99,MID,BLACK,48);}

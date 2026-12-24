@@ -69,3 +69,19 @@ The model catalog is refreshed after this upgrade before a new request. Automati
 Luna returns the full document and one route for each batch. A validated route can trigger one Terra or Astra request with the same images. Availability comes from the signed-in catalog. A specialist cannot request another pass. A malformed specialist result leaves the original Luna data available. Pausing, editing, archiving or closing invalidates stale results.
 
 Diagram validates up to 12 graphs per scroll, each with 24 labels and 40 connections. It generates Mermaid locally from escaped labels and numeric IDs. DiagramSpan renders the app’s own subset on Android without running scripts. A diagram spanning separate requests can be incomplete. Test with a small connected flowchart first.
+
+## 0.8.10 performance checks
+
+Run `python tests/nomad.py --performance` on an awake USB Nomad. Phase 7 generates 10,000 strokes of 20 points each in an isolated test package. It compares the bitmap after 12 small repaints to a full redraw. Each number below is the median of seven timed runs after two warmups, in milliseconds. Both builds used the same fixture on the same device. For the baseline, use the 0.8.10 test harness with the production source from 0064d3c.
+
+| Operation | 0.8.9 run 1 | 0.8.9 run 2 | 0.8.10 run 1 | 0.8.10 run 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Full viewport redraw | 87.700 | 87.617 | 88.533 | 87.902 |
+| Twelve clipped repaints | 32.645 | 31.567 | 1.701 | 1.535 |
+| Prepare eraser and check 120 segments | 13.031 | 13.308 | 0.924 | 0.937 |
+
+These measurements cover app work on synthetic ink. They exclude e-ink refresh, physical stylus latency and battery endurance. Dense full redraw cost was essentially unchanged.
+
+The renderer skips runs of 32 strokes using conservative vertical bounds. Undo and redo retain the bounds, while a new branch rebuilds the affected runs. Eraser candidates occupy 16 rows with bounds that extend to include tall strokes. The exact swept-segment test still determines every hit. Each renderer retains up to 16 typed layouts. Regular pen lifts avoid invalidating an unchanged scroll thumb.
+
+During an activity's lifetime, completed revision checks let resume and downward navigation skip unchanged files. Edits, interrupted checks, missing transcripts and explicit refreshes still go through the update queue. No verification state is persisted. Automatic rotation uses the normal sensor rate and the listener stays disabled when locked.

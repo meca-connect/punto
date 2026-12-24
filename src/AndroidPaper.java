@@ -21,6 +21,10 @@ final class AndroidPaper extends Paper {
     final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint clear=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
+    // Immutable typed strokes can be reused across repaints. Keep this bounded
+    // and local to one renderer so export workers never share Android layouts.
+    private final android.util.LruCache<Ink,android.text.StaticLayout> layouts=
+        new android.util.LruCache<>(16);
     AndroidPaper() {
         for (Paint p:new Paint[]{paint,black,clear}) {
             p.setStrokeCap(Paint.Cap.ROUND);
@@ -55,7 +59,11 @@ final class AndroidPaper extends Paper {
     @Override void stroke(Ink s) {
         if(s.text!=null){
             canvas.save();canvas.translate(view.x(s.originX),view.y(s.originY));canvas.scale(view.zoom,view.zoom);
-            Typing.layout(s.text,(int)Ink.x(s.at(1))).draw(canvas);canvas.restore();return;
+            android.text.StaticLayout layout=layouts.get(s);
+            if(layout==null){
+                layout=Typing.layout(s.text,(int)Ink.x(s.at(1)));layouts.put(s,layout);
+            }
+            layout.draw(canvas);canvas.restore();return;
         }
         if(s.size<3){super.stroke(s);return;}
         float x=view.x(s.originX),y=view.y(s.originY),m=s.scale*view.zoom;

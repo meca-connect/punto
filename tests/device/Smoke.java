@@ -152,10 +152,49 @@ final class Smoke {
             });
         });
     }
+    // Repeat in the same disposable activity. Timings cover CPU work, not panel latency.
+    void performance(){
+        Ink.Page page=new Ink.Page();
+        s.camera.set(0,0,1);
+        for(int i=0;i<10000;i++){
+            Ink p=new Ink(false,s.camera);
+            for(int j=0;j<20;j++)
+                p.input(60+(i%32)*40+j*1.4f,50+(i/32)*60+(j%7)*3,0.5f,false);
+            page.commit(p);
+        }
+        s.page=page;
+        s.redraw();
+        Bitmap reference=s.ink.copy(Bitmap.Config.ARGB_8888,false);
+        long[] replay=new long[7],damage=new long[7],sweep=new long[7];
+        for(int run=-2;run<replay.length;run++){
+            long start=System.nanoTime();
+            s.redraw();
+            long draw=System.nanoTime();
+            for(int i=0;i<12;i++){
+                s.addDamage(page.strokes.get(32*i+i));s.repaintDamage();
+            }
+            long clips=System.nanoTime();
+            page.prepareErase(s.camera,1748);
+            Ink pass=Ink.erase();
+            for(int i=0;i<120;i++)page.eraseNearby(pass,s.camera,i*10,55,i*10+10,55,19);
+            long end=System.nanoTime();
+            if(run>=0){
+                replay[run]=draw-start;damage[run]=clips-draw;sweep[run]=end-clips;
+            }
+            check(pass.targets.cardinality()>25,"benchmark stroke hits");
+            check(s.ink.sameAs(reference),"clipped replay changed pixels");
+            page.rebuild();
+        }
+        reference.recycle();
+        java.util.Arrays.sort(replay);java.util.Arrays.sort(damage);java.util.Arrays.sort(sweep);
+        Log.i("PuntoCheck","PASS 7 median us: redraw="+replay[3]/1000+
+            " damage12="+damage[3]/1000+" erase120="+sweep[3]/1000);
+    }
     void run(int phase){
         try{
             check(s.getContext().getPackageName().startsWith("mx.punto.probe"),"wrong package");
             check(s.ink!=null && !s.readError,"startup");
+            if(phase==7){performance();return;}
             if(phase==6){new BarSmoke(s).run();return;}
             if(phase==5){deleteGestures();return;}
             if(phase==4){new PanelSmoke(s).start();return;}

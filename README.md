@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.9
+# Hitch Scroll 0.8.10
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 

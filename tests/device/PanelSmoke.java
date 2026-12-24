@@ -193,6 +193,8 @@ final class PanelSmoke {
                     feed.start();waitFor(2);
                 }else if(phase==2){
                     ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
+                    feed.sleep();feed.resume();feed.descended(2);
+                    ok(feed.pending.isEmpty()&&!feed.busy,"wake and scroll skip verified inputs");
                     ok("Update".contentEquals(panel.updateButton.getContentDescription()),"refresh icon");
                     panel.updateButton.performClick();waitFor(3);
                 }else if(phase==3){

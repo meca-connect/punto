@@ -38,7 +38,7 @@ public final class Notebook extends Activity {
             if(actions!=null)actions.connectivity();
         });
         sheet=new Sheet();
-        orientation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_UI){
+        orientation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_NORMAL){
             @Override public void onOrientationChanged(int degrees){
                 // Keep the last stable quarter turn while flat or near a diagonal.
                 if(!automatic||degrees==ORIENTATION_UNKNOWN||Math.abs((degrees+45)%90-45)>32)return;
@@ -396,7 +396,7 @@ public final class Notebook extends Activity {
         final Rect damage=new Rect();
         void diskSave(){
             disk.save(current,page);
-            if(actions!=null&&!disk.markdownPath(current).exists())actions.sync(current);
+            // onCreate, switchTo and document edits already sync the Markdown companion.
         }
         Sheet(){
             super(Notebook.this);
@@ -469,8 +469,8 @@ public final class Notebook extends Activity {
             actions.edited(current);
             saveLater();
             if(ink!=null){
-                invalidate(getWidth()-(int)(44*scale),0,getWidth(),getHeight());
                 if(camera.top>page.limit(art.visibleHeight)){redraw();remember();}
+                else margins.updateRail(this,page,camera,scale,art.visibleHeight);
             }
         }
         void saveLater(){
@@ -521,13 +521,16 @@ public final class Notebook extends Activity {
                 movingGrid.setShader(new BitmapShader(stamp,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT));
             }
         }
-        void redraw(){
+        void redraw(){redraw(true);}
+        void redraw(boolean updateBar){
             long began=android.os.SystemClock.uptimeMillis();
             art.visibleHeight=ink.getHeight()/scale;
             camera.set(camera.left,page.clamp(camera.top,art.visibleHeight),1);
             ink.eraseColor(Color.TRANSPARENT);
             tiles.reset();
-            art.canvas=layer;art.render(page,null);pattern();header();invalidate();
+            art.canvas=layer;art.render(page,null);pattern();
+            if(updateBar)header();
+            invalidate();
             android.util.Log.i("Punto","Viewport redraw ms "+(android.os.SystemClock.uptimeMillis()-began));
         }
         @Override public boolean isOpaque(){return true;}
@@ -574,7 +577,14 @@ public final class Notebook extends Activity {
             if(!clipBox.intersect(0,0,W,art.visibleHeight)){clipBox.setEmpty();return;}
             layer.save();layer.clipRect(clipBox);
             layer.drawColor(Color.TRANSPARENT,PorterDuff.Mode.CLEAR);
-            art.canvas=layer; art.render(page,null); layer.restore();
+            art.canvas=layer;
+            // Keep a small fringe for antialiasing and fractional device pixels.
+            double pad=2.0/scale;
+            art.renderRegion(page,Math.max(camera.left,camera.docX(clipBox.left)-pad),
+                Math.max(camera.top,camera.docY(clipBox.top)-pad),
+                Math.min(camera.docX(W),camera.docX(clipBox.right)+pad),
+                Math.min(camera.docY(art.visibleHeight),camera.docY(clipBox.bottom)+pad),null);
+            layer.restore();
             int l=(int)(clipBox.left*scale)-2,t=(int)(clipBox.top*scale)-2;
             int r=(int)(clipBox.right*scale)+2,b=(int)(clipBox.bottom*scale)+2;
             tiles.dirty(l,t,r,b);damage.union(l,t,r,b);
@@ -611,18 +621,14 @@ public final class Notebook extends Activity {
             header();invalidate();
         }
         void sweep(float x,float y,float radius) {
-            if(page.eraseNearby(live,camera,eraseX,eraseY,x,y,radius)) {
-                boolean first=clipBox.isEmpty();
-                for(int j=live.targets.nextSetBit(0);j>=0;j=live.targets.nextSetBit(j+1)){
-                    if(!restored.get(j)) {addDamage(page.strokes.get(j));restored.set(j);}
-                }
-                if(first)postOnAnimation(repaintEraser);
-            }
+            boolean first=clipBox.isEmpty();
+            if(page.eraseNearby(live,camera,eraseX,eraseY,x,y,radius,hitStroke)&&first)
+                postOnAnimation(repaintEraser);
             eraseX=x;eraseY=y;
         }
-        final java.util.BitSet restored=new java.util.BitSet();
+        final java.util.function.Consumer<Ink> hitStroke=this::addDamage;
         void startErase(float x,float y){
-            live=Ink.erase();restored.clear();eraseX=x;eraseY=y;
+            live=Ink.erase();eraseX=x;eraseY=y;
             page.prepareErase(camera,art.visibleHeight);
         }
         void sample(float x,float y,float pressure,boolean end){
@@ -691,7 +697,7 @@ public final class Notebook extends Activity {
             }
         }
         void settled(){
-            remember();redraw();
+            remember();redraw(false);
             if(camera.top>anchor.top)actions.descended(current);
         }
         void moveFinger(float x,float y,long when){
