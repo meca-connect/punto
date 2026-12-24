@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.1
+# Hitch Scroll 0.8.2
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -33,6 +33,9 @@ The toolbar keeps its physical height when rotating. Scrolls use a single width 
 
 Tap the list icon or left bubble. When connected, automatic updates run after five seconds without edits while the app is open. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
 
+- Tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. The app keeps the original ink.
+- The transcript preserves the original language and line breaks. Look for uncertain words like **[viernes?]** and gaps like **[illegible]**. These are model estimates. Check important names, numbers and dates. Typed blocks are already saved as text.
+- Current transcripts appear in Markdown and folder exports. History can retain earlier versions. A longer response can add latency and plan usage.
 - Circle key words. Put a star beside an important fact or task. Tap a highlight, insight, date or task to return to the source region.
 - The model looks for dates, deadlines and times in the writing. Ambiguous dates and relative expressions should stay as written. Nothing creates calendar events.
 - Tap a question card to reveal its answer. Hold a question with a source location to jump back. The transcription and answer are included in Markdown.

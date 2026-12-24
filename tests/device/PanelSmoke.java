@@ -30,6 +30,7 @@ final class PanelSmoke {
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
             boolean wide=parts.length()==4;
             ok(data.getString("instructions").contains("circles")&&!data.getString("instructions").contains("expression"),"summary prompt");
+            ok(data.getString("instructions").contains("transcript")&&data.getString("instructions").contains("[illegible]"),"verbatim prompt");
             if(wide)wideNotes++;else singleNotes++;
             ok(parts.length()==(wide?4:2),"wrong region count for this note");
             for(int i=1;i<parts.length();i+=2){
@@ -56,6 +57,7 @@ final class PanelSmoke {
                 "\"summary\":\"Test summary\",\"highlights\":[{\"text\":\"Marked text\",\"region\":1}],"+
                 "\"questions\":[{\"q\":\"Test question?\",\"answer\":\"Only in Markdown\"}]}";
             answer=new JSONObject(answer).put("title","Fallback").put("titleLine",wide?"TITLE: Fixture B":"Título Fixture A")
+                .put("transcript",wide?"Llamar a Ana\n[viernes?] a las 10\n\n[illegible]":"Otra libreta")
                 .put("dates",new JSONArray().put(new JSONObject().put("text","03/04 — reunión").put("evidence","reunión 03/04").put("region",1)))
                 .put("insights",new JSONArray().put(new JSONObject().put("text","New fact").put("evidence","Source").put("region",1))).toString();
             return stream(new BufferedReader(new StringReader("data: "+new JSONObject()
@@ -107,6 +109,14 @@ final class PanelSmoke {
         }
         sheet.changed();sheet.flush();
         testPdf();
+        ActionPages scan=new ActionPages(sheet.page);
+        scan.areas.clear();
+        scan.areas.add(new InkRegions.Area(0,0));scan.areas.add(new InkRegions.Area(0,InkRegions.DY));
+        String overlap="Esta línea se repite";
+        ok(scan.joinTranscript("Inicio\n"+overlap,overlap+"\nFin",1).equals("Inicio\n"+overlap+"\n\nFin"),"overlap");
+        ok(scan.joinTranscript("si","si",1).equals("si\n\nsi"),"short repetition retained");
+        try{scan.append(ActionPages.blank(),"{\"summary\":\"partial\",\"tasks\":[]}",0,1);
+            throw new AssertionError("missing transcript accepted");}catch(Problem expected){}
         panel.show();waitFor(0);
     }
     void waitFor(int phase){
@@ -137,6 +147,12 @@ final class PanelSmoke {
                     ok(feed.unread(1)&&!feed.unread(2)&&feed.insightCount(1)==1,"unread");
                     ok(ActionPages.explicitTitle("on title - Road map").equals("Road map"),"inline title");
                     String md=panel.text();
+                    ok(md.contains("## Transcript\n\nLlamar a Ana\n[viernes?] a las 10\n\n[illegible]")&&
+                        !md.contains("Otra libreta")&&feed.markdown(1).contains("Otra libreta"),"per-scroll transcript");
+                    ok(panel.transcriptText.getVisibility()==View.GONE,"compact transcript");
+                    panel.transcriptToggle.performClick();
+                    ok(panel.transcriptText.getVisibility()==View.VISIBLE&&panel.transcriptText.isTextSelectable()&&
+                        panel.transcriptText.getText().toString().contains("[viernes?]"),"read and select transcript");
                     ok(md.contains("## Dates")&&md.contains("03/04 — reunión"),"date retained");
                     ok(md.contains("## Summary")&&md.contains("Test summary")&&md.contains("## Action items"),"sections");
                     ok(md.contains("○ Marked text")&&md.contains("★ Priority")&&md.indexOf("★ Priority")<md.indexOf("Test task"),"priority");
@@ -162,11 +178,13 @@ final class PanelSmoke {
                     panel.updateButton.performClick();waitFor(3);
                 }else{
                     ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Fixture A"),"scoped refresh");
+                    ok(panel.transcriptOpen&&new ActionFeed(a,sheet).markdown(2).contains("Llamar a Ana"),"refresh transcript");
                     ok(feed.prefs.getInt("count.2",0)==0,"identical update archived twice");
                     feed.pause(1);feed.edited(1);
                     ok(!feed.enabled(1)&&feed.enabled(2)&&!feed.pending.contains(1),"per-note pause");
                     JSONObject cleared=ActionPages.blank().put("updated",System.currentTimeMillis());
                     feed.saveScan(1,cleared);
+                    ok(feed.historyMarkdown(1).contains("Otra libreta")&&!feed.markdown(1).contains("Otra libreta"),"prior transcript in history");
                     ok(new ActionFeed(a,sheet).historyMarkdown(1).contains("Only in Markdown"),"history after erase");
                     feed.prefs.edit().putString("kept.2","Private kept text").apply();
                     ok(!panel.text().contains("Private kept text")&&feed.historyMarkdown(2).contains("Private kept text"),"private kept");
@@ -178,7 +196,7 @@ final class PanelSmoke {
                     android.text.Spanned rendered=(android.text.Spanned)preview.getText();
                     String visible=rendered.toString();
                     ok(visible.contains("Fixture B")&&visible.contains("☑")&&visible.contains("☐")&&
-                        visible.contains("Marked text")&&!visible.contains("##")&&!visible.contains("**")&&
+                        visible.contains("Llamar a Ana")&&visible.contains("Marked text")&&!visible.contains("##")&&!visible.contains("**")&&
                         !visible.contains("[x]")&&rendered.getSpans(0,visible.length(),android.text.style.StyleSpan.class).length>=3,
                         "render Markdown in combined view");
                     ok(feed.markdown(2).contains("## Summary")&&feed.markdown(2).contains("[x]"),"source remains Markdown");
@@ -198,7 +216,7 @@ final class PanelSmoke {
                             ok(sheet.getWidth()>sheet.getHeight()&&sheet.barPx==bar,"landscape toolbar");
                             a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                             sheet.postDelayed(()->Log.i("PuntoCheck",sheet.getHeight()>sheet.getWidth()&&sheet.barPx==bar?
-                                "PASS 4 · rotation, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline":
+                                "PASS 4 · transcript, rotation, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline":
                                 "FAIL portrait toolbar"),1200);
                         }catch(Throwable ex){Log.e("PuntoCheck","FAIL rotation",ex);}
                     },1400);

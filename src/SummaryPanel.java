@@ -22,7 +22,8 @@ final class SummaryPanel extends Dialog {
     PlanLogin login;
     TextView status,title;
     PanelIcon updateButton;
-    boolean showAccount;
+    boolean showAccount,transcriptOpen;
+    TextView transcriptToggle,transcriptText;
     final HashSet<String> expanded=new HashSet<>();
     LinearLayout thread;
     ScrollView scroll;
@@ -166,6 +167,19 @@ final class SummaryPanel extends Dialog {
         if(summary.isEmpty())summary=reading?"Reading handwriting…":!feed.enabled(id)?"Paused":
             "Circle key phrases. Star important tasks.";
         TextView para=block(summary,37,false);para.setLineSpacing(px(8),1);
+        transcriptToggle=transcriptText=null;
+        String transcript=doc.optString("transcript");
+        if(!transcript.isEmpty()){
+            transcriptToggle=block("",36,true);transcriptToggle.setMinHeight(px(94));
+            transcriptText=label(transcript,35,false);
+            transcriptText.setLineSpacing(px(8),1);transcriptText.setTextIsSelectable(true);
+            transcriptText.setPadding(px(16),px(12),px(16),px(30));
+            thread.addView(transcriptText,-1,-2);
+            transcriptToggle.setOnClickListener(v->{transcriptOpen=!transcriptOpen;showTranscript();});
+            showTranscript();
+        }else if(!reading&&doc.has("updated")&&!doc.has("transcript")){
+            block("Refresh to transcribe handwriting.",30,false);
+        }
         JSONArray marks=ActionPages.prioritized(doc.optJSONArray("highlights"));
         for(int i=0;i<marks.length();i++){
             JSONObject mark=marks.optJSONObject(i);
@@ -218,6 +232,10 @@ final class SummaryPanel extends Dialog {
         scroll.post(()->scroll.scrollTo(0,y));
     }
 
+    void showTranscript(){
+        transcriptToggle.setText(transcriptOpen?"−  Transcript":"+  Transcript");
+        transcriptText.setVisibility(transcriptOpen?View.VISIBLE:View.GONE);
+    }
     void card(JSONObject q){
         if(q==null)return;
         String text=q.optString("q"),reply=q.optString("answer");

@@ -161,7 +161,7 @@ class ActionFeed {
         if(id==sheet.current)sheet.details();
     }
     boolean hasContent(JSONObject doc){
-        if(!doc.optString("summary").isEmpty())return true;
+        if(!doc.optString("summary").isEmpty()||!doc.optString("transcript").isEmpty())return true;
         for(String field:new String[]{"tasks","questions","insights","highlights","dates"}){
             JSONArray a=doc.optJSONArray(field);if(a!=null&&a.length()>0)return true;
         }
@@ -400,6 +400,8 @@ class ActionFeed {
                 out.append("\n### ").append(q.optString("q")).append("\n\n").append(q.optString("answer")).append('\n');
             }
         }
+        String transcript=doc.optString("transcript");
+        if(!transcript.isEmpty())out.append("\n## Transcript\n\n").append(transcript).append('\n');
         return out.toString();
     }
     String markdown(int id){

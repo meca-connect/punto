@@ -1,6 +1,8 @@
-# Hitch Scroll 0.8.1 handoff
+# Hitch Scroll 0.8.2 handoff
 
 ## Current milestone
+
+Handwriting transcription now travels with every recognition update. Expand Transcript below the summary, or read it in Markdown. Existing results retain their revision marker so installation alone does not trigger a library-wide rescan. Explicit refresh or the next edit brings an older scroll up to date. Device tests cover synthetic Spanish transcription, uncertainty markers, overlapping lines, refresh and persistence. Accuracy on real handwriting still needs a field test.
 
 In Archive, a short tap on the body leaves a scroll in place. Hold for 550 ms to restore or tap the bottom-right × to confirm permanent deletion. The main gallery offers rename and delete on hold. Markdown.java formats the combined tab, preview and History locally. Copy and Save keep the underlying Markdown. A fifth device stage verifies permanent deletion of disposable active and archived scrolls.
 
