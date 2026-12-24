@@ -1,0 +1,149 @@
+package mx.punto;
+
+import android.net.Uri;
+import android.util.Log;
+import android.view.View;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+import static mx.punto.PlanHttp.*;
+
+final class PanelSmoke {
+    final Notebook.Sheet sheet;
+    final Notebook a;
+    final SummaryPanel panel;
+    final Stub stub=new Stub();
+    final ActionFeed feed;
+    int rounds;
+    static void ok(boolean b,String why){if(!b)throw new AssertionError(why);}
+    static final class Stub extends PlanHttp {
+        boolean disconnected=true;
+        volatile int requests, singleNotes, wideNotes;
+        @Override boolean offline(WifiStatus wifi){return disconnected;}
+        @Override String request(String url,String body,String access)throws Exception{
+            if(CATALOG.equals(url))return "{\"models\":[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"},{\"slug\":\"gpt-6-luna\",\"visibility\":\"list\"}]}";
+            ok(RESPONSES.equals(url) && "testing".equals(access),"unexpected request");
+            JSONObject data=new JSONObject(body);
+            ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
+            ok(PlanLogin.LUNA.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
+            requests++;
+            JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
+            boolean wide=parts.length()==4;
+            ok(data.getString("instructions").contains("circles")&&!data.getString("instructions").contains("expression"),"summary prompt");
+            if(wide)wideNotes++;else singleNotes++;
+            ok(parts.length()==(wide?4:2),"wrong region count for this note");
+            for(int i=1;i<parts.length();i+=2){
+                String urlPart=parts.getJSONObject(i).getString("image_url");
+                ok(urlPart.startsWith("data:image/png;base64,"),"no image");
+                byte[] bytes=android.util.Base64.decode(urlPart.substring(urlPart.indexOf(',')+1),0);
+                android.graphics.Bitmap image=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                ok(image!=null,"invalid PNG");
+                try{
+                    // Both marks in note 2 lie near the top left of their own region.
+                    // The far mark is deliberately thousands of units off screen.
+                    if(wide){
+                        ok(image.getWidth()<160 && image.getHeight()<160,"crop");
+                        int x=image.getWidth()/2,y=image.getHeight()/2;
+                        boolean found=false;
+                        for(int u=x-3;u<=x+3;u++)for(int v=y-3;v<=y+3;v++)
+                            if((image.getPixel(u,v)&255)<200)found=true;
+                        ok(found,"ink missing from region "+((i+1)/2));
+                    }
+                }finally{image.recycle();}
+            }
+            String answer="{\"tasks\":[{\"text\":\"Test task\",\"evidence\":\"Test evidence\",\"region\":1},"+
+                "{\"text\":\"Priority\",\"evidence\":\"Priority task\",\"starred\":true,\"region\":1}],"+
+                "\"summary\":\"Test summary\",\"highlights\":[{\"text\":\"Marked text\",\"region\":1}],"+
+                "\"questions\":[{\"q\":\"Test question?\",\"answer\":\"Only in Markdown\"}]}";
+            return stream(new BufferedReader(new StringReader("data: "+new JSONObject()
+                .put("type","response.output_text.delta").put("delta",answer)+"\n\ndata: {\"type\":\"response.completed\"}\n\n")));
+        }
+    }
+    PanelSmoke(Notebook.Sheet s){
+        sheet=s;a=(Notebook)s.getContext();
+        a.actions.close();
+        feed=new ActionFeed(a,s){@Override PlanHttp createTransport(){return stub;}};
+        a.actions=feed;feed.resume();panel=new SummaryPanel(a,s,stub);
+    }
+    void start()throws Exception{
+        ok("gpt-6.2-sol".equals(PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6-luna\",\"visibility\":\"hide\"},{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]"))),"model fallback");
+        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"}]"));
+            throw new AssertionError("unexpected model");}catch(Problem good){}
+        String path="http://127.0.0.1:1234/auth/callback?state=xyz&code=sample&client_id=example";
+        ok(PlanLogin.validateCallback(Uri.parse(path),"xyz",null).equals("example"),"callback");
+        for(String bad:new String[]{path.replace("xyz","bad"),path+"&error=access_denied",path+"&state=other"}){
+            try{PlanLogin.validateCallback(Uri.parse(bad),"xyz",null);throw new AssertionError("callback accepted");}
+            catch(Problem expected){}
+        }
+        try{stream(new BufferedReader(new StringReader("data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n")));
+            throw new AssertionError("incomplete stream");}catch(Problem expected){}
+        if(a.wifi.warning())ok(sheet.hitTool(486,62)==11,"wifi hit");
+        sheet.switchTo(2);
+        Ink.Page p=sheet.page;
+        for(int j:new int[]{0,12000}){
+            Viewport v=new Viewport();v.set(j==0?0:4000,j,1);
+            Ink stroke=new Ink(false,v);stroke.input(60,300,0.6f,true);p.commit(stroke);
+        }
+        sheet.changed();sheet.flush();
+        panel.show();waitFor(0);
+    }
+    void waitFor(int phase){
+        sheet.postDelayed(()->{
+            try{
+                ok(++rounds<165,"panel timeout: "+feed.status);
+                if(panel.busy||feed.busy){waitFor(phase);return;}
+                ok(!panel.failed,"panel error: "+panel.status.getText());
+                if(phase==0){
+                    PlanVault v=panel.login.vault;
+                    JSONObject account=new JSONObject().put("client_id","example").put("scope",PlanLogin.DIRECT)
+                            .put("access_token","testing").put("expires",System.currentTimeMillis()+600000);
+                    v.save("example",account,true);
+                    ok(PlanLogin.signedIn(new PlanVault(a).current()),"secure storage");
+                    ok(feed.enabled(1)&&feed.enabled(2)&&feed.pending.isEmpty(),"automatic without bulk scan");
+                    feed.save(8,ActionPages.blank().put("reply","Legacy answer").put("updated",100L));
+                    feed.saveScan(8,ActionPages.blank().put("updated",200L));
+                    ok(new ActionFeed(a,sheet).historyMarkdown(8).contains("Legacy answer"),"prior result preserved");
+                    feed.edited(1);feed.edited(2);
+                    feed.pending.now(1,0);feed.pending.now(2,0);
+                    feed.start();ok(stub.requests==0&&feed.pending.size()==2,"offline guard");
+                    stub.disconnected=false;
+                    feed.start();waitFor(1);
+                }else if(phase==1){
+                    if(!feed.pending.isEmpty()){waitFor(1);return;}
+                    ok(stub.requests==2&&stub.singleNotes==1&&stub.wideNotes==1&&
+                        feed.markdown(1).contains("Note 01")&&!panel.text().contains("Note 01")&&panel.text().contains("Note 02"),"per note");
+                    String md=panel.text();
+                    ok(md.contains("## Summary")&&md.contains("Test summary")&&md.contains("## Action items"),"sections");
+                    ok(md.contains("○ Marked text")&&md.contains("★ Priority")&&md.indexOf("★ Priority")<md.indexOf("Test task"),"priority");
+                    ok(md.contains("## Questions")&&md.contains("Only in Markdown"),"markdown answers");
+                    for(int k=0;k<panel.thread.getChildCount();k++){
+                        View child=panel.thread.getChildAt(k);
+                        if(child instanceof android.widget.TextView)
+                            ok(!((android.widget.TextView)child).getText().toString().contains("Only in Markdown"),"answer in preview");
+                    }
+                    ok(sheet.hitTool(807,62)==Paper.SUMMARY,"summary button");
+                    feed.checked(2,feed.document(2).getJSONArray("tasks").getJSONObject(0),true);
+                    feed.edited(2);
+                    // Advance just the test deadline, avoiding a five-second wall clock wait.
+                    feed.pending.now(2,0);feed.start();waitFor(2);
+                }else if(phase==2){
+                    ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
+                    panel.updateButton.performClick();waitFor(3);
+                }else{
+                    ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Note 01"),"scoped refresh");
+                    ok(feed.prefs.getInt("count.2",0)==0,"identical update archived twice");
+                    feed.pause(1);feed.edited(1);
+                    ok(!feed.enabled(1)&&feed.enabled(2)&&!feed.pending.contains(1),"per-note pause");
+                    JSONObject cleared=ActionPages.blank().put("updated",System.currentTimeMillis());
+                    feed.saveScan(1,cleared);
+                    ok(new ActionFeed(a,sheet).historyMarkdown(1).contains("Only in Markdown"),"history after erase");
+                    feed.prefs.edit().putString("kept.2","Private kept text").apply();
+                    ok(!panel.text().contains("Private kept text")&&feed.historyMarkdown(2).contains("Private kept text"),"private kept");
+                    ok(new ActionFeed(a,sheet).markdown(2).contains("[x]"),"disk persistence");
+                    panel.dismiss();
+                    Log.i("PuntoCheck","PASS 4 · auto summary, cropped ink, priority, highlights, Markdown, archive, offline, persistence");
+                }
+            }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}
+        },90);
+    }
+}

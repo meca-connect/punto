@@ -1,0 +1,260 @@
+package mx.punto;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.*;
+import android.widget.*;
+import android.text.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+import static mx.punto.PlanHttp.*;
+
+final class SummaryPanel extends Dialog {
+    private static final ExecutorService WORK=ActionFeed.WORK;
+    final Notebook owner;
+    final Notebook.Sheet sheet;
+    final PlanHttp http;
+    PlanLogin login;
+    TextView status,updateButton,more;
+    LinearLayout thread;
+    ScrollView scroll;
+    boolean busy,failed;
+    volatile boolean disposed;
+    SummaryPanel(Notebook a,Notebook.Sheet s){this(a,s,new PlanHttp());}
+    SummaryPanel(Notebook a,Notebook.Sheet s,PlanHttp h){
+        super(a,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+        sheet=s;owner=a;http=h;
+    }
+    int px(int n){return Math.round(sheet.scale*n);}
+    TextView label(String value,int size,boolean bold){
+        TextView v=new TextView(getContext());
+        v.setText(value);v.setTextColor(Color.BLACK);
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(size));
+        v.setGravity(Gravity.CENTER_VERTICAL);
+        if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);
+        return v;
+    }
+    LinearLayout row(LinearLayout parent,int height){
+        LinearLayout l=new LinearLayout(getContext());l.setGravity(Gravity.CENTER_VERTICAL);
+        parent.addView(l,-1,px(height));return l;
+    }
+    TextView button(LinearLayout bar,String text,int weight,boolean dark,View.OnClickListener click){
+        TextView v=label(text,31,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);
+        GradientDrawable box=new GradientDrawable();box.setColor(dark?Color.BLACK:Color.WHITE);
+        box.setCornerRadius(px(14));box.setStroke(px(2),Color.BLACK);
+        v.setBackground(box);v.setTextColor(dark?Color.WHITE:Color.BLACK);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,weight);
+        params.setMargins(px(6),px(8),px(6),px(8));bar.addView(v,params);
+        return v;
+    }
+    void browser(String uri){
+        try{owner.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(uri)));}
+        catch(ActivityNotFoundException e){status.setText("Browser unavailable.");}
+    }
+    private ActionFeed feed;
+    private int id;
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        feed=owner.actions;id=sheet.current;
+        LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);root.setPadding(px(52),px(28),px(52),px(24));
+        LinearLayout top=row(root,112);
+        TextView title=label(sheet.nameOf(id),49,true);
+        title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);
+        top.addView(title,new LinearLayout.LayoutParams(0,-1,6));
+        more=button(top,"More",2,false,v->options());
+        button(top,"Done",2,true,v->dismiss());
+        View rule=new View(getContext());rule.setBackgroundColor(Color.BLACK);root.addView(rule,-1,px(3));
+        scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
+        thread.setOrientation(LinearLayout.VERTICAL);scroll.addView(thread);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout base=row(root,108);
+        status=label("",29,false);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
+        status.setOnClickListener(v->{if(owner.wifi.warning())owner.wifi.settings();});
+        updateButton=button(base,"Update",3,false,v->{
+            if(busy||login==null)return;
+            if(!PlanLogin.signedIn(login.vault.current()))accounts();
+            else if(!feed.enabled(id))feed.unpause(id);
+            else feed.refresh(id);
+        });
+        setContentView(root);
+        feed.listener=()->{if(!disposed)render(false);};
+        render(true);
+        work("",()->{
+            login=new PlanLogin(new PlanVault(owner),http);
+            return "";
+        });
+    }
+    void networkChanged(){
+        if(status!=null&&!busy&&!disposed)status.setText(message());
+    }
+    String message(){
+        if(login!=null&&!PlanLogin.signedIn(login.vault.current()))return "Connect ChatGPT for automatic summaries.";
+        String state=feed.statusFor(id);
+        long last=feed.document(id).optLong("updated");
+        if(last>0&&state.equals("Up to date."))return "Updated "+ActionFeed.time(last);
+        return state;
+    }
+    void options(){
+        boolean active=feed.enabled(id);
+        new AlertDialog.Builder(getContext())
+            .setItems(new String[]{"Markdown","History",active?"Pause this note":"Resume this note",
+                "ChatGPT account","Plan usage","Wi-Fi"},(d,i)->{
+                switch(i){
+                    case 0: archive(false);break;
+                    case 1: archive(true);break;
+                    case 2: if(active)feed.pause(id);else feed.unpause(id);break;
+                    case 3: accounts();break;
+                    case 4: browser("https://chatgpt.com/settings/usage");break;
+                    case 5: owner.wifi.settings();break;
+                }
+            }).show();
+    }
+    String text(){return feed.markdown(id);}
+    void archive(boolean history){
+        String title=sheet.nameOf(id)+(history?" - History":"");
+        String md=history?feed.historyMarkdown(id):text();
+        ScrollView sc=new ScrollView(getContext());
+        TextView raw=label(md,31,false);
+        raw.setPadding(px(42),px(30),px(42),px(30));raw.setTypeface(Typeface.MONOSPACE);
+        raw.setTextIsSelectable(true);sc.addView(raw);
+        new AlertDialog.Builder(getContext()).setTitle(title+".md").setView(sc)
+            .setNegativeButton("Close",null)
+            .setNeutralButton("Copy",(d,w)->{
+                owner.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
+                    ClipData.newPlainText(title,md));status.setText("Copied");
+            }).setPositiveButton("Save .md",(d,w)->owner.exportActions(title,md)).show();
+    }
+    @Override public void dismiss(){
+        if(!disposed){
+            disposed=true;
+            if(feed!=null)feed.listener=null;
+            http.close();if(login!=null)login.cancel();
+        }
+        super.dismiss();
+    }
+    void visit(JSONObject t){
+        if(sheet.trashed(id)||sheet.readError)return;
+        dismiss();
+        sheet.camera.navigate(sheet.page,t.optDouble("x"),t.optDouble("y"));
+        sheet.remember();sheet.redraw();
+    }
+    TextView block(String text,int size,boolean bold){
+        TextView v=label(text,size,bold);
+        v.setPadding(px(10),px(bold?32:12),px(12),px(10));
+        thread.addView(v,-1,-2);return v;
+    }
+    void section(String heading){block(heading,42,true);}
+    void render(boolean top){
+        int y=top?0:scroll.getScrollY();
+        thread.removeAllViews();
+        JSONObject doc=feed.document(id);
+        boolean reading=feed.processing==id;
+        if(!busy)status.setText(message());
+        updateButton.setText(login!=null&&!PlanLogin.signedIn(login.vault.current())?"Connect":
+            !feed.enabled(id)?"Resume":reading?"Updating…":"Update");
+        updateButton.setEnabled(!busy&&!reading&&!sheet.readError);
+        section("Summary");
+        String summary=feed.summary(doc);
+        if(summary.isEmpty())summary=reading?"Reading handwriting…":!feed.enabled(id)?"Paused":
+            "Circle key phrases. Star important tasks.";
+        TextView para=block(summary,37,false);para.setLineSpacing(px(8),1);
+        JSONArray marks=ActionPages.prioritized(doc.optJSONArray("highlights"));
+        for(int i=0;i<marks.length();i++){
+            JSONObject mark=marks.optJSONObject(i);
+            TextView v=block((mark.optBoolean("starred")?"★   ":"○   ")+mark.optString("text"),35,true);
+            v.setPadding(px(18),px(17),px(18),px(17));v.setMinHeight(px(86));
+            v.setBackgroundColor(0xffeeeeee);v.setOnClickListener(view->visit(mark));
+        }
+        JSONArray items=ActionPages.prioritized(doc.optJSONArray("tasks"));
+        section("Action items");
+        if(items.length()==0)block("No action items yet.",34,false);
+        for(int i=0;i<items.length();i++){
+            JSONObject t=items.optJSONObject(i);
+            boolean star=t.optBoolean("starred");
+            LinearLayout item=new LinearLayout(getContext());item.setGravity(Gravity.CENTER_VERTICAL);
+            CheckBox box=new CheckBox(getContext());box.setChecked(t.optBoolean("done"));
+            box.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
+            box.setContentDescription(t.optString("text"));
+            box.setOnCheckedChangeListener((v,on)->{feed.checked(id,t,on);render(false);});
+            item.addView(box,px(92),px(104));
+            TextView body=label((star?"★   ":"")+t.optString("text"),36,star);
+            if(t.optBoolean("done")){
+                body.setPaintFlags(body.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
+                body.setTextColor(0xff666666);
+            }
+            body.setPadding(px(10),px(17),px(10),px(17));body.setMinHeight(px(96));
+            body.setOnClickListener(v->visit(t));
+            item.addView(body,new LinearLayout.LayoutParams(0,-2,1));thread.addView(item,-1,-2);
+        }
+        scroll.post(()->scroll.scrollTo(0,y));
+    }
+
+    private void work(String message,Callable<String> job){
+        if(busy||disposed)return;
+        busy=true;status.setText(message);updateButton.setEnabled(false);
+        WORK.execute(()->{
+            String result;boolean error=true;
+            try{result=job.call();error=false;}
+            catch(Problem e){result=e.getMessage();}
+            catch(java.net.SocketTimeoutException e){result="Timed out. Check Wi-Fi and try again.";}
+            catch(java.io.IOException e){result="Connection interrupted. Check Wi-Fi and try again.";}
+            catch(Exception e){result="Could not complete this step ("+e.getClass().getSimpleName()+").";}
+            final String text=result;
+            final boolean unsuccessful=error;
+            owner.runOnUiThread(()->{
+                if(disposed)return;
+                failed=unsuccessful;busy=false;
+                if(!failed&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
+                render(false);
+                if(!text.isEmpty())status.setText(text);
+            });
+        });
+    }
+    private void accounts(){
+        if(busy||login==null)return;
+        PlanVault vault=login.vault;
+        ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>();
+        Iterator<String> keys=vault.accounts.keys();
+        while(keys.hasNext()){
+            String id=keys.next();
+            names.add("Sign in · "+PlanLogin.label(vault.accounts.optJSONObject(id)));ids.add(id);
+        }
+        if(ids.isEmpty()){signIn(null);return;}
+        names.add("Add ChatGPT account");
+        if(vault.current()!=null && vault.current().has("access_token"))names.add("Sign out of active account");
+        new AlertDialog.Builder(getContext()).setTitle(PlanLogin.label(vault.current()))
+                .setItems(names.toArray(new String[0]),(d,i)->{
+                    if(i<=ids.size())signIn(i==ids.size()?null:ids.get(i));
+                    else work("Signing out…",()->login.logout()?"Signed out.":
+                        "Signed out locally. Remote revocation unconfirmed. Check ChatGPT settings.");
+                }).show();
+    }
+    boolean online(){
+        owner.wifi.refresh();
+        if(!http.offline(owner.wifi))return true;
+        status.setText(owner.wifi.label()+". Tap here to connect.");
+        return false;
+    }
+    void signIn(String prior){
+        if(!online())return;
+        new AlertDialog.Builder(getContext()).setTitle("Automatic summaries")
+            .setMessage("Connecting sends images of each note you edit or request a summary for to OpenAI on your ChatGPT plan. This includes off-screen handwriting. Updates run after five seconds of inactivity while Punto is open. Use More to pause a note.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->authorize(prior)).show();
+    }
+    void authorize(String prior){
+        work("Finish signing in in your browser, then return to Punto.",()->{
+            login.login(prior,u->owner.runOnUiThread(()->{
+                if(disposed)return;
+                try{owner.startActivity(new Intent(Intent.ACTION_VIEW,u));}
+                catch(ActivityNotFoundException e){login.cancel();}
+            }));
+            return "Automatic summaries on.";
+        });
+    }
+}
