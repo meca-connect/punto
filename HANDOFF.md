@@ -1,12 +1,16 @@
-# Hitch Scroll 0.8.4 handoff
+# Hitch Scroll 0.8.5 handoff
 
 ## Current milestone
+
+The T button opens a selectable transcript for the current scroll. A second tap restores the existing canvas and position. It uses the same recognition result as Summary and Markdown. Copy takes plain text. Viewing the transcript leaves unread insights alone.
+
+The activity stays in portrait. A foreground orientation listener counter-rotates the tool icons in quarter turns. The title, logo, toolbar, rail and ink stay fixed. Device tests supply synthetic orientation readings and check the rendered pen, panel controls, fixed title and tap positions.
 
 The canvas and reader screens share the same 124-unit top bar, HitchNote recorder mark, title metrics, icon positions and rule. Markdown and History use full-screen readers with copy and save icons. Tap the mark or scroll title for the library. The miniature map has been retired. The rail thumb tracks position and visible fraction. Downward releases move recognition ahead of the idle timer. Cancelled gestures and upward travel leave the deadline alone.
 
 Pen strike-throughs on readable tasks count as completion when recognized. Underlines, circles and stars preserve open status. Manual checkbox overrides persist while the mark stays the same.
 
-Handwriting transcription now travels with every recognition update. Expand Transcript below the summary, or read it in Markdown. Existing results retain their revision marker so installation alone does not trigger a library-wide rescan. A downward scroll, explicit refresh or the next edit brings an older scroll up to date. Device tests cover synthetic Spanish transcription, uncertainty markers, overlapping lines, refresh and persistence. Accuracy on real handwriting still needs a field test.
+Handwriting transcription now travels with every recognition update. Expand Transcript below the summary, or read it in Markdown. Existing results retain their revision marker so installation alone does not trigger a library-wide rescan. Opening T, moving down, refreshing or editing brings an older scroll up to date when connected. Device tests cover synthetic Spanish transcription, uncertainty markers, overlapping lines, refresh and persistence. Accuracy on real handwriting still needs a field test.
 
 In Archive, a short tap on the body leaves a scroll in place. Hold for 550 ms to restore or tap the bottom-right × to confirm permanent deletion. The main gallery offers rename and delete on hold. Markdown.java formats the combined tab, preview and History locally. Copy and Save keep the underlying Markdown. A fifth device stage verifies permanent deletion of disposable active and archived scrolls.
 
@@ -29,6 +33,6 @@ The mic probe received silence at both 16 and 48 kHz. The production app has no 
 
 - Decide how a future brain receives a scroll. Options include a shared cloud folder or a HitchNote importer. Neither is implemented. Define ownership, conflict handling, versioning, access and deletion before introducing sync.
 - Field-test handwriting recognition with intentionally shareable English and Spanish examples, including explicit titles, circled words, stars, questions and ambiguous dates. A mock cannot verify model accuracy or plan usage.
-- Check the Android folder picker and sharing destinations with a disposable scroll. Test a real Bluetooth keyboard and the pen overlay in both orientations. Measure visible e-ink latency separately from CPU timings.
+- Check the Android folder picker and sharing destinations with a disposable scroll. Test a real Bluetooth keyboard and the pen overlay during physical turns. Measure visible e-ink latency separately from CPU timings.
 
 See [engineering notes](NOTES.md#building-and-testing-a-release) for the build, test, signing and update sequence.

@@ -9,7 +9,7 @@ import android.content.Context;
 final class PanelIcon extends View {
     enum Mark {
         FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
-        COPY("Copy Markdown"), SAVE("Save .md"),
+        TRANSCRIPT("Return to handwriting"), COPY("Copy Markdown"), SAVE("Save .md"),
         BACK("Back"), MORE("More"), UPDATE("Update"), READING("Updating"),
         CONNECT("Connect ChatGPT"), RESUME("Resume automatic updates");
         final String label;
@@ -19,7 +19,7 @@ final class PanelIcon extends View {
     private final Path path=new Path();
     private Drawable logo;
     private Mark mark;
-    private AndroidPaper archive;
+    private AndroidPaper art;
 
     PanelIcon(Context context,Mark initial,Runnable action){
         super(context);
@@ -34,7 +34,7 @@ final class PanelIcon extends View {
         if(mark==next)return;
         mark=next;
         setContentDescription(mark.label);
-        if(mark==Mark.ARCHIVE)archive=new AndroidPaper();
+        if(mark==Mark.ARCHIVE||mark==Mark.TRANSCRIPT)art=new AndroidPaper();
         if((mark==Mark.CONNECT||mark==Mark.ACCOUNT)&&logo==null){
             int id=getResources().getIdentifier("openai","drawable",getContext().getPackageName());
             logo=getContext().getDrawable(id).mutate();
@@ -45,7 +45,8 @@ final class PanelIcon extends View {
     @Override protected void drawableStateChanged(){super.drawableStateChanged();invalidate();}
     @Override protected void onDraw(Canvas canvas){
         canvas.save();
-        canvas.scale(getWidth()/(float)Paper.ICON_SIZE,getHeight()/(float)Paper.ICON_SIZE);
+        float scale=getWidth()/(float)Paper.ICON_SIZE;
+        canvas.scale(scale,scale);
         canvas.translate(Paper.ICON_SIZE*.5f-56,Paper.ICON_SIZE*.5f-56);
         ink.setStyle(Paint.Style.STROKE);
         ink.setColor(!isEnabled()||isPressed()?0xff999999:Paper.BLACK);
@@ -55,7 +56,12 @@ final class PanelIcon extends View {
                 canvas.drawCircle(51,51,17,ink);
                 canvas.drawLine(64,64,79,79,ink);break;
             case ARCHIVE:
-                archive.canvas=canvas;archive.archiveIcon(56,56,ink.getColor());archive.canvas=null;break;
+                art.canvas=canvas;art.archiveIcon(56,56,ink.getColor());art.canvas=null;break;
+            case TRANSCRIPT:
+                art.canvas=canvas;
+                art.box(17,17,78,78,9,ink.getColor(),0);
+                art.transcriptIcon(56,56,Paper.WHITE);
+                art.canvas=null;break;
             case COPY:
                 canvas.drawRoundRect(45,43,76,79,3,3,ink);
                 path.moveTo(35,67);path.lineTo(35,33);path.lineTo(64,33);

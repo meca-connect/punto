@@ -5,6 +5,12 @@ import android.graphics.*;
 /** The toolbar and paper are cached separately. Only the ink mask changes on moves. */
 final class AndroidPaper extends Paper {
     Canvas canvas;
+    int iconAngle;
+    @Override void beginIcon(int x,int y){
+        canvas.save();
+        canvas.rotate(iconAngle,x,y);
+    }
+    @Override void endIcon(){canvas.restore();}
     android.graphics.drawable.Drawable wordmark;
     @Override void brand(){
         if(wordmark==null){super.brand();return;}

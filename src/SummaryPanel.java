@@ -22,8 +22,8 @@ final class SummaryPanel extends Dialog {
     PlanLogin login;
     TextView status;
     PanelBar top;
-    PanelIcon updateButton;
-    boolean showAccount,transcriptOpen;
+    PanelIcon updateButton,copyButton;
+    boolean showAccount,transcriptOpen,transcriptOnly;
     TextView transcriptToggle,transcriptText;
     final HashSet<String> expanded=new HashSet<>();
     LinearLayout thread;
@@ -60,6 +60,16 @@ final class SummaryPanel extends Dialog {
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
         top=new PanelBar(root,sheet,this::dismiss);
+        if(transcriptOnly){
+            top.icon(Paper.X[Paper.TRANSCRIPT],PanelIcon.Mark.TRANSCRIPT,this::dismiss);
+            copyButton=top.icon(Paper.X[Paper.SUMMARY],PanelIcon.Mark.COPY,()->{
+                String body=feed.document(id).optString("transcript");
+                if(body.isEmpty())return;
+                owner.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(sheet.nameOf(id),body));
+                Toast.makeText(owner,"Transcript copied",Toast.LENGTH_SHORT).show();
+            });
+            copyButton.setContentDescription("Copy transcript");
+        }
         updateButton=top.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.UPDATE,()->{
             if(busy||login==null)return;
             if(!PlanLogin.signedIn(login.vault.current()))accounts();
@@ -76,7 +86,7 @@ final class SummaryPanel extends Dialog {
         setContentView(root);
         feed.listener=()->{if(!disposed)render(false);};
         render(true);
-        work("",()->{
+        work(transcriptOnly?message():"",()->{
             login=new PlanLogin(new PlanVault(owner),http);
             return "";
         });
@@ -85,7 +95,7 @@ final class SummaryPanel extends Dialog {
         if(status!=null&&!busy&&!disposed)status.setText(message());
     }
     String message(){
-        if(login!=null&&!PlanLogin.signedIn(login.vault.current()))return "Connect ChatGPT for automatic summaries.";
+        if(login!=null&&!PlanLogin.signedIn(login.vault.current()))return transcriptOnly?"Connect ChatGPT to transcribe.":"Connect ChatGPT for automatic summaries.";
         String state=feed.statusFor(id);
         long last=feed.document(id).optLong("updated");
         if(last>0&&state.equals("Up to date.")){
@@ -170,7 +180,22 @@ final class SummaryPanel extends Dialog {
         updateButton.show(login!=null&&!PlanLogin.signedIn(login.vault.current())?PanelIcon.Mark.CONNECT:
             !feed.enabled(id)?PanelIcon.Mark.RESUME:reading?PanelIcon.Mark.READING:PanelIcon.Mark.UPDATE);
         updateButton.setEnabled(!busy&&!reading&&!sheet.readError);
-        top.heading(sheet.nameOf(id));
+        top.heading(transcriptOnly?"Transcript":sheet.nameOf(id));
+        if(transcriptOnly){
+            String body=doc.optString("transcript");
+            copyButton.setEnabled(!body.isEmpty());
+            transcriptText=null;
+            if(!body.isEmpty())transcriptText=transcription(body);
+            else if(!Double.isFinite(sheet.page.inkBottom()))block("Write on this scroll to transcribe it.",35,false);
+            else if(login!=null&&!PlanLogin.signedIn(login.vault.current()))block("Connect ChatGPT to transcribe.",35,false);
+            else if(!feed.enabled(id))block("Tap play to resume transcription.",35,false);
+            else if(reading||feed.pending.contains(id)||feed.errors.containsKey(id))block(feed.statusFor(id),35,false);
+            else if(login==null)block("Opening transcript…",35,false);
+            else if(doc.has("transcript"))block("No handwriting recognized. Tap refresh to try again.",35,false);
+            else block("Tap refresh to transcribe this scroll.",35,false);
+            scroll.post(()->scroll.scrollTo(0,y));
+            return;
+        }
         if(!showAccount)feed.seen(id);
         section("Summary");
         String summary=feed.summary(doc);
@@ -181,10 +206,7 @@ final class SummaryPanel extends Dialog {
         String transcript=doc.optString("transcript");
         if(!transcript.isEmpty()){
             transcriptToggle=block("",36,true);transcriptToggle.setMinHeight(px(94));
-            transcriptText=label(transcript,35,false);
-            transcriptText.setLineSpacing(px(8),1);transcriptText.setTextIsSelectable(true);
-            transcriptText.setPadding(px(16),px(12),px(16),px(30));
-            thread.addView(transcriptText,-1,-2);
+            transcriptText=transcription(transcript);
             transcriptToggle.setOnClickListener(v->{transcriptOpen=!transcriptOpen;showTranscript();});
             showTranscript();
         }else if(!reading&&doc.has("updated")&&!doc.has("transcript")){
@@ -242,6 +264,13 @@ final class SummaryPanel extends Dialog {
         scroll.post(()->scroll.scrollTo(0,y));
     }
 
+    TextView transcription(String text){
+        TextView v=label(text,35,false);
+        v.setLineSpacing(px(8),1);v.setTextIsSelectable(true);
+        v.setPadding(px(16),px(transcriptOnly?42:12),px(16),px(30));
+        thread.addView(v,-1,-2);
+        return v;
+    }
     void showTranscript(){
         transcriptToggle.setText(transcriptOpen?"−  Transcript":"+  Transcript");
         transcriptText.setVisibility(transcriptOpen?View.VISIBLE:View.GONE);
@@ -283,7 +312,7 @@ final class SummaryPanel extends Dialog {
             owner.runOnUiThread(()->{
                 if(disposed)return;
                 failed=unsuccessful;busy=false;
-                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
+                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id,transcriptOnly);
                 render(false);
                 if(!text.isEmpty())status.setText(text);
                 if(showAccount&&!failed){showAccount=false;accounts();}

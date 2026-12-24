@@ -13,7 +13,8 @@ import static mx.punto.Paper.*;
 
 public final class Notebook extends Activity {
     private Sheet sheet;
-    private SummaryPanel panel;
+    OrientationEventListener orientation;
+    SummaryPanel panel;
     ActionFeed actions;
     WifiStatus wifi;
     private Bitmap export;
@@ -26,6 +27,14 @@ public final class Notebook extends Activity {
             if(actions!=null)actions.connectivity();
         });
         sheet=new Sheet();
+        orientation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_UI){
+            @Override public void onOrientationChanged(int degrees){
+                // Keep the last stable quarter turn while flat or near a diagonal.
+                if(degrees==ORIENTATION_UNKNOWN||Math.abs((degrees+45)%90-45)>32)return;
+                int turn=(degrees+45)/90;
+                sheet.rotateIcons((4-turn)%4*90);
+            }
+        };
         actions=new ActionFeed(this,sheet);
         setContentView(sheet);
         actions.typed(sheet.current,sheet.page);actions.sync(sheet.current);
@@ -45,7 +54,15 @@ public final class Notebook extends Activity {
             sheet.activate();
         } else sheet.pause();
     }
-    @Override protected void onPause(){ if(sheet!=null)sheet.pause(); super.onPause(); }
+    @Override protected void onResume(){
+        super.onResume();
+        if(orientation.canDetectOrientation())orientation.enable();
+    }
+    @Override protected void onPause(){
+        orientation.disable();
+        if(sheet!=null)sheet.pause();
+        super.onPause();
+    }
     @Override protected void onDestroy(){
         if(panel!=null)panel.dismiss();
         if(actions!=null)actions.close();
@@ -200,10 +217,12 @@ public final class Notebook extends Activity {
             wet.clear();remember();redraw();
         }
         void openDocument(){openDocument(false);}
-        void openDocument(boolean account){
+        void openDocument(boolean account){openDocument(account,false);}
+        void openDocument(boolean account,boolean transcript){
             if(panel!=null && panel.isShowing())return;
             panel=new SummaryPanel(Notebook.this,this);panel.showAccount=account;
-            panel.setOnDismissListener(d->panel=null);
+            panel.setOnDismissListener(d->{if(panel==d)panel=null;});
+            panel.transcriptOnly=transcript;
             panel.show();
         }
         void findInk(){
@@ -383,12 +402,24 @@ public final class Notebook extends Activity {
             details();redraw();
             if(hasWindowFocus())activate();
         }
+        final java.util.Set<PanelBar> bars=new java.util.HashSet<>();
+        void rotateIcons(int angle){
+            if(art.iconAngle==angle)return;
+            art.iconAngle=angle;
+            header();
+            invalidate(0,0,getWidth(),barPx);
+            for(PanelBar bar:bars)bar.rotateIcons(angle);
+        }
         void header(){
             if(toolbar==null)return;
             art.canvas=new Canvas(toolbar);art.canvas.drawColor(WHITE);
             art.canvas.translate(barOffset,0);art.canvas.scale(barScale,barScale);
             art.bar(page,eraser,current,total,disk.error||readError);
-            if(wifi.warning())wifi.draw(art.canvas);
+            if(wifi.warning()){
+                art.beginIcon(WIFI,MID);
+                wifi.draw(art.canvas);
+                art.endIcon();
+            }
         }
         void pattern(){
             art.canvas=new Canvas(paper);art.canvas.scale(scale,scale);
@@ -468,7 +499,7 @@ public final class Notebook extends Activity {
         final Runnable repaintEraser=()->{repaintDamage();publish();};
         void toolTap(int id,boolean longTap) {
             if(id==11){wifi.settings();return;}
-            if(id==SUMMARY){flush();openDocument();return;}
+            if(id==SUMMARY||id==TRANSCRIPT){flush();openDocument(false,id==TRANSCRIPT);return;}
             if(id==NOTES){
                 if(disk.error)disk.kick();
                 else if(longTap && !readError)sharePage();

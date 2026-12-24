@@ -4,8 +4,8 @@ package mx.punto;
 abstract class Paper {
     static final int W=1404, BAR=124, STEP=60, BLACK=0xff111111, WHITE=0xffffffff;
     static final int PEN=0, RUBBER=1, UNDO=2, REDO=3, NOTES=4, ARCHIVE=5,
-                     PLUS=6, SUMMARY=7;
-    static final int[] X={254,354,470,570,854,1210,1330,1100};
+                     PLUS=6, SUMMARY=7, TRANSCRIPT=8;
+    static final int[] X={254,354,470,570,838,1234,1330,1138,1042};
     static final int WIFI=658;
     final Viewport view=new Viewport();
     float visibleHeight=1748;
@@ -14,7 +14,7 @@ abstract class Paper {
     static int tool(float x, float y) {
         if (y<4 || y>=BAR-4) return -1;
         if(x>=12&&x<192)return NOTES;
-        for(int i=0;i<X.length;i++)if(Math.abs(x-X[i])<(i==NOTES?156:49))return i;
+        for(int i=0;i<X.length;i++)if(Math.abs(x-X[i])<(i==NOTES?152:49))return i;
         return -1;
     }
     abstract void box(float l,float t,float w,float h,float radius,int color, float outline);
@@ -46,22 +46,29 @@ abstract class Paper {
         }
     }
     void brand(){text("hitch.",99,MID,BLACK,48);}
-    static final int TITLE_SIZE=32, ICON_SIZE=108;
+    static final int TITLE_SIZE=32, ICON_SIZE=96;
     static float barOrigin(int width,float scale){return (width-W*scale)*.5f;}
     final void barFrame(){
         box(0,0,W,BAR,0,WHITE,0);
         brand();
         line(BLACK,2,24,BAR-2,W-24,BAR-2);
-        for(int x:new int[]{195,1040,1270})line(0xffaaaaaa,2,x,37,x,87);
+        for(int x:new int[]{195,998,1282})line(0xffaaaaaa,2,x,37,x,87);
     }
     final void barTitle(String name){
         text(name,X[NOTES]-14,MID,BLACK,name.length()>16?27:TITLE_SIZE);
+    }
+    final void transcriptIcon(int x,int y,int c){
+        line(c,5,x-19,y-12,x-19,y-21,x+19,y-21,x+19,y-12);
+        line(c,5,x,y-21,x,y+21);
+        line(c,5,x-9,y+21,x+9,y+21);
     }
     final void archiveIcon(int x,int y,int c){
         box(x-24,y-19,48,12,2,c,4);
         box(x-20,y-7,40,28,2,c,4);
         line(c,4,x-6,y+3,x+6,y+3);
     }
+    void beginIcon(int x,int y){}
+    void endIcon(){}
     final void bar(Ink.Page page, boolean eraser, int current, int total, boolean problem) {
         barFrame();
         line(0xffaaaaaa,2,412,37,412,87);
@@ -71,6 +78,12 @@ abstract class Paper {
             boolean off=(id==UNDO && page.cursor==0) || (id==REDO && page.cursor==page.strokes.size());
             int c=off?0xffb0b0b0:active?WHITE:BLACK;
             if(active)box(x-39,y-39,78,78,9,BLACK,0);
+            if(id==NOTES){
+                String name=title.isEmpty()?"Scroll "+(current<10?"0":"")+current:title;
+                barTitle(problem?"SAVE !":name);
+                x+=141; // Pivot the dropdown arrow independently of the title.
+            }
+            beginIcon(x,y);
             switch(id) {
                 case PEN:
                     line(c,4.6f,x-21,y+21,x-16,y+4,x+9,y-21,x+21,y-9,x-4,y+16,x-21,y+21);
@@ -89,10 +102,10 @@ abstract class Paper {
                         x+21*d,y+2,x+21*d,y+9,x+18*d,y+14,x+13*d,y+17,x+8*d,y+18,x-2*d,y+18);
                     break;
                 case NOTES:
-                    String name=title.isEmpty()?"Scroll "+(current<10?"0":"")+current:title;
-                    barTitle(problem?"SAVE !":name);
-                    line(c,4,x+131,y-5,x+141,y+5,x+151,y-5);
+                    line(c,4,x-10,y-5,x,y+5,x+10,y-5);
                     break;
+                case TRANSCRIPT:
+                    transcriptIcon(x,y,c);break;
                 case SUMMARY:
                     for(int n=-1;n<=1;n++){
                         box(x-24,y+n*16-3,6,6,1,c,0);
@@ -104,6 +117,7 @@ abstract class Paper {
                 case PLUS:
                     line(c,5,x-22,y,x+22,y);line(c,5,x,y-22,x,y+22);break;
             }
+            endIcon();
         }
     }
 }

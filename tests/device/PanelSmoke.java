@@ -11,13 +11,14 @@ import static mx.punto.PlanHttp.*;
 final class PanelSmoke {
     final Notebook.Sheet sheet;
     final Notebook a;
-    final SummaryPanel panel;
+    SummaryPanel panel;
     final Stub stub=new Stub();
     final ActionFeed feed;
     int rounds;
+    final Viewport before=new Viewport();
     static void ok(boolean b,String why){if(!b)throw new AssertionError(why);}
     static final class Stub extends PlanHttp {
-        boolean disconnected=true;
+        boolean disconnected=true,failOnce;
         volatile int requests, singleNotes, wideNotes;
         @Override boolean offline(WifiStatus wifi){return disconnected;}
         @Override String request(String url,String body,String access)throws Exception{
@@ -27,6 +28,7 @@ final class PanelSmoke {
             ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
             ok(PlanLogin.MINI.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
             requests++;
+            if(failOnce){failOnce=false;throw new IOException("fixture failure");}
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
             boolean wide=parts.length()==4;
             ok(data.getString("instructions").contains("circles")&&!data.getString("instructions").contains("expression"),"summary prompt");
@@ -69,7 +71,7 @@ final class PanelSmoke {
         sheet=s;a=(Notebook)s.getContext();
         a.actions.close();
         feed=new ActionFeed(a,s){@Override PlanHttp createTransport(){return stub;}};
-        a.actions=feed;feed.resume();panel=new SummaryPanel(a,s,stub);
+        a.actions=feed;feed.resume();panel=new SummaryPanel(a,s,new Stub());
     }
     void testPdf()throws Exception{
         File f=File.createTempFile("probe",".pdf",a.getCacheDir());
@@ -196,7 +198,7 @@ final class PanelSmoke {
                     ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
                     ok("Update".contentEquals(panel.updateButton.getContentDescription()),"refresh icon");
                     panel.updateButton.performClick();waitFor(3);
-                }else{
+                }else if(phase==3){
                     ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Fixture A"),"scoped refresh");
                     ok(panel.text().contains("- [ ] Call Ada"),"preserve manual override on refresh");
                     ok(panel.transcriptOpen&&new ActionFeed(a,sheet).markdown(2).contains("Llamar a Ana"),"refresh transcript");
@@ -210,6 +212,50 @@ final class PanelSmoke {
                     feed.prefs.edit().putString("kept.2","Private kept text").apply();
                     ok(!panel.text().contains("Private kept text")&&feed.historyMarkdown(2).contains("Private kept text"),"private kept");
                     ok(new ActionFeed(a,sheet).markdown(2).contains("[x]"),"disk persistence");
+                    panel.dismiss();
+                    ok(sheet.hitTool(Paper.X[Paper.TRANSCRIPT],Paper.MID)==Paper.TRANSCRIPT,"transcript button");
+                    before.copy(sheet.camera);
+                    sheet.toolTap(Paper.TRANSCRIPT,false);
+                    panel=a.panel;
+                    waitFor(4);return;
+                }else if(phase==4){
+                    ok(panel.transcriptText!=null&&panel.transcriptText.isTextSelectable()&&
+                        panel.transcriptText.getText().toString().contains("[viernes?]")&&
+                        panel.copyButton.isEnabled()&&panel.thread.getChildCount()==1,"dedicated transcript");
+                    ok(stub.requests==3&&feed.pending.isEmpty(),"no repeat scan for cached text");
+                    // The selected T at the same physical point returns directly to ink.
+                    int x=Paper.X[Paper.TRANSCRIPT],y=Paper.MID;
+                    for(int action:new int[]{0,1}){
+                        android.view.MotionEvent event=android.view.MotionEvent.obtain(0,action*35,action,x,y,0);
+                        ok(panel.top.dispatchTouchEvent(event),"T hit target");event.recycle();
+                    }
+                    // Android posts the click after ACTION_UP.
+                    waitFor(5);
+                }else if(phase==5){
+                    ok(!panel.isShowing(),"T closes the reader");
+                    ok(sheet.camera.top==before.top&&sheet.camera.left==before.left&&
+                        sheet.camera.zoom==before.zoom,"T returns to the same ink");
+                    JSONObject old=feed.document(2);
+                    old.remove("transcript");feed.save(2,old);
+                    feed.pause(2);feed.opened(2,true);
+                    ok(feed.pending.isEmpty()&&!feed.repeat.contains(2),"paused backfill");
+                    feed.prefs.edit().remove("paused.2").apply();
+                    stub.disconnected=true;
+                    sheet.toolTap(Paper.TRANSCRIPT,false);panel=a.panel;waitFor(6);
+                }else if(phase==6){
+                    ok(stub.requests==3&&feed.pending.contains(2)&&feed.repeat.contains(2)&&
+                        !panel.copyButton.isEnabled()&&panel.thread.getChildCount()==1,"offline backfill queued");
+                    stub.disconnected=false;stub.failOnce=true;feed.start();
+                    feed.opened(2,true);
+                    ok(feed.pending.isEmpty()&&panel.thread.getChildCount()==1,"single backfill running");
+                    waitFor(7);
+                }else if(phase==7){
+                    ok(stub.requests==4&&feed.errors.containsKey(2)&&feed.repeat.contains(2)&&
+                        panel.thread.getChildCount()==1,"failed backfill retained");
+                    feed.pending.now(2,0);feed.start();waitFor(8);
+                }else{
+                    ok(stub.requests==5&&feed.pending.isEmpty()&&!feed.repeat.contains(2)&&
+                        panel.transcriptText!=null&&panel.copyButton.isEnabled(),"retry restores text");
                     panel.dismiss();
                     Library library=new Library(a,sheet);library.show();library.display(true);
                     android.widget.ListView list=library.documents;
@@ -230,17 +276,7 @@ final class PanelSmoke {
                     feed.purge(1);ok(!feed.historyMarkdown(1).contains("Only in Markdown"),"purge");
                     library.dismiss();
                     ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
-                    int bar=sheet.barPx;
-                    a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
-                    sheet.postDelayed(()->{
-                        try{
-                            ok(sheet.getWidth()>sheet.getHeight()&&sheet.barPx==bar,"landscape toolbar");
-                            a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-                            sheet.postDelayed(()->Log.i("PuntoCheck",sheet.getHeight()>sheet.getWidth()&&sheet.barPx==bar?
-                                "PASS 4 · transcript, rotation, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline":
-                                "FAIL portrait toolbar"),1200);
-                        }catch(Throwable ex){Log.e("PuntoCheck","FAIL rotation",ex);}
-                    },1400);
+                    Log.i("PuntoCheck","PASS 4 · transcript, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline");
                 }
             }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}
         },90);

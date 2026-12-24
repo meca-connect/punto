@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.4
+# Hitch Scroll 0.8.5
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -20,6 +20,7 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Two fingers | Move vertically at fixed scale. A single rectangle on the right shows your visible fraction and position. |
 | Right rail | Tap above or below the thumb center for half a screen or drag for longer travel. The range follows the lowest active content with half a screen of breathing room. |
 | Bottom-left bubble | See the number of insights. A dark bubble marks new evidence. Tap to read. |
+| T | Switch between handwriting and the full transcript. The dark T takes you back to your place in the ink. Copy takes just the text. |
 | Curved arrows | Undo and redo handwriting, erasures and text edits. A new edit replaces the redo branch. |
 | Toolbar title | Tap the title or hitch. mark for the library or hold to export the visible ink as a PNG. Hold a scroll card in the library to rename or delete it. |
 | Magnifier in Scrolls | Find recent ink. Repeated taps cycle through older wide scrolls. |
@@ -27,13 +28,13 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Wi-Fi warning | Open network settings. |
 | OpenAI mark in Scrolls | Connect or manage a ChatGPT account. Gray indicates no active sign-in. |
 
-The toolbar keeps its physical height when rotating. Scrolls use a single width and dot pattern. Earlier files keep their ink coordinates.
+When you turn the Nomad, only toolbar icons rotate. The bar, title, ink and scroll direction stay fixed to the device. When the tablet lies flat or tilts near a diagonal, icons keep their last angle. Scrolls use a single width and dot pattern. Earlier files keep their ink coordinates.
 
 ## Reading a scroll
 
-Tap the list icon or left bubble. When connected, moving down the scroll starts a read on release, including half-screen taps on the rail. Otherwise edits trigger an update after five idle seconds while the app is open. Unchanged handwriting with a current transcript is skipped. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
+Tap **T** for the transcript. Tap the list icon or bottom-left bubble for the summary. A saved transcript opens offline. With updates enabled and ChatGPT connected, opening **T** requests missing text for that scroll. When connected, moving down the scroll starts a read on release, including half-screen taps on the rail. Otherwise edits trigger an update after five idle seconds while the app is open. Unchanged handwriting with a current transcript is skipped. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
 
-- Tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. Moving down an older scroll also requests its missing transcript. The app keeps the original ink.
+- You can also tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. Moving down an older scroll also requests its missing transcript. The app keeps the original ink.
 - The transcript preserves the original language and line breaks. Look for uncertain words like **[viernes?]** and gaps like **[illegible]**. These are model estimates. Check important names, numbers and dates. Typed blocks are already saved as text.
 - Current transcripts appear in Markdown and folder exports. History can retain earlier versions. A longer response can add latency and plan usage.
 - Circle key words. Put a star beside an important fact or task. Tap a highlight, insight, date or task to return to the source region.
@@ -51,7 +52,7 @@ PDFs contain the title and active writing on portrait sheets. The editable file 
 
 ## Data and privacy
 
-When connected, editing a scroll, scrolling down or requesting its summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
+When connected, editing a scroll, scrolling down or requesting its transcript or summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
 
 Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. It selects an image-capable model offered to the account, preferring [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini), followed by Luna and compatible Sol models. Astra is excluded. The reader shows the model used for the last successful read and combined input and output tokens when reported for every batch. These counts describe that read only. They do not measure the remaining plan allowance. Availability depends on the account. No API key is needed.
 

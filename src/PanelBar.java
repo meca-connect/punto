@@ -8,17 +8,34 @@ import static mx.punto.Paper.*;
 /** Same drawing geometry as the cached writing toolbar, with native touch targets. */
 final class PanelBar extends FrameLayout {
     private final float scale;
+    private final Notebook.Sheet sheet;
     private final AndroidPaper art=new AndroidPaper();
     private String heading="";
 
     PanelBar(LinearLayout parent,Notebook.Sheet sheet,Runnable back){
         super(parent.getContext());
+        this.sheet=sheet;
         scale=sheet.barScale;
         art.wordmark=getContext().getDrawable(getResources().getIdentifier("hitch","drawable",getContext().getPackageName()));
         setBackgroundColor(WHITE);
         setWillNotDraw(false);
         parent.addView(this,-1,sheet.barPx);
         icon(Paper.X[PEN],PanelIcon.Mark.BACK,back);
+    }
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        sheet.bars.add(this);
+        rotateIcons(sheet.art.iconAngle);
+    }
+    @Override protected void onDetachedFromWindow(){
+        sheet.bars.remove(this);
+        super.onDetachedFromWindow();
+    }
+    void rotateIcons(int angle){
+        for(int i=0;i<getChildCount();i++){
+            View child=getChildAt(i);
+            if(child instanceof PanelIcon)child.setRotation(angle);
+        }
     }
     private void place(View child,int x,int width){
         LayoutParams params=new LayoutParams(Math.round(width*scale),Math.round(ICON_SIZE*scale),Gravity.CENTER);
@@ -27,6 +44,7 @@ final class PanelBar extends FrameLayout {
     }
     PanelIcon icon(int x,PanelIcon.Mark mark,Runnable action){
         PanelIcon button=new PanelIcon(getContext(),mark,action);
+        button.setRotation(sheet.art.iconAngle);
         place(button,x,ICON_SIZE);
         return button;
     }

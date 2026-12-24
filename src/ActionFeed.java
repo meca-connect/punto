@@ -264,9 +264,20 @@ class ActionFeed {
         prefs.edit().remove("track."+id).remove("include."+id).remove("fast."+id).remove("live."+id).remove("account."+id).apply();
         status="";
     }
-    void opened(int id){
-        if(sheet.readError||sheet.page.cursor==0||processing==id||!track(id))return;
-        if(pending.contains(id)||!document(id).has("summary")){
+    void opened(int id,boolean transcript){
+        if(sheet.readError||sheet.page.cursor==0||!track(id))return;
+        JSONObject doc=document(id);
+        boolean missing=transcript&&!doc.has("transcript");
+        if(processing==id){
+            // A background revision check may have started before T was pressed.
+            if(missing&&doc.has("revision")&&!repeat.contains(id)){
+                repeat.add(id);
+                pending.now(id,now());
+            }
+            return;
+        }
+        if(missing&&doc.has("revision"))repeat.add(id);
+        if(missing||pending.contains(id)||!doc.has("summary")){
             pending.now(id,now());notifyView();start();
         }
     }
@@ -302,7 +313,8 @@ class ActionFeed {
             status="Offline. Updates will resume when connected.";notifyView();return;
         }
         int id=pending.next();pending.remove(id);errors.remove(id);
-        boolean force=repeat.remove(id);
+        // An interrupted backfill still needs a read even if the ink revision matches.
+        boolean force=repeat.contains(id);
         sheet.flush();busy=true;processing=id;transport=h;superseded=false;
         int version=versions.getOrDefault(id,0);
         String client=prefs.getString("account."+id,"");
@@ -369,6 +381,7 @@ class ActionFeed {
                     JSONObject old=document(id);
                     ActionPages.carryChecks(old.has("tasks")?old:null,result);
                     saveScan(id,result);
+                    repeat.remove(id);
                 }catch(Exception e){errors.put(id,"Could not update this section.");}
             }
         }
