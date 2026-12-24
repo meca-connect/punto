@@ -1,6 +1,8 @@
-# Hitch Scroll 0.8.7 handoff
+# Hitch Scroll 0.8.8 handoff
 
 ## Current milestone
+
+All recognition routes share the same casing guidance for ambiguous handwriting. Preserve intentional mixed case and technical notation. The change affects new reads, with no bulk refresh or local rewriting of ink, typed blocks, or stored results. The device probe checks outgoing instructions on all three routes using a simulated service. Real handwriting accuracy still needs comparison on fresh user samples.
 
 The writing area fills the space below the toolbar. Handwriting transcription lives in Summary and Markdown. The T control and separate transcript strip have been removed. Recognized diagrams also appear in Summary.
 

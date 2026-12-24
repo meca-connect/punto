@@ -21,6 +21,10 @@ final class DiagramSmoke extends PlanHttp {
         ok(RESPONSES.equals(path)&&"probe".equals(token),"fake transport only");
         JSONObject data=new JSONObject(body);
         String model=data.getString("model"),images=data.getJSONArray("input").toString();
+        String prompt=data.getString("instructions");
+        ok(prompt.contains("sentence case")&&prompt.contains("lowercase within ordinary words")
+            &&prompt.contains("Revisar el diseño con Ana")&&prompt.contains("HitchNote, USB-C, mAh, iPad")
+            &&prompt.contains("case-sensitive identifiers"),"selective casing on "+model);
         if(calls.isEmpty()){
             firstInput=images;
             ok(LUNA.equals(model)&&data.getString("instructions").contains("route=terra"),"Luna decides");

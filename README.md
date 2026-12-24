@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.7
+# Hitch Scroll 0.8.8
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -38,6 +38,7 @@ Tap the list icon or bottom-left bubble for the summary. Saved results open offl
 
 - You can also tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. Moving down an older scroll also requests its missing transcript. The app keeps the original ink.
 - The transcript preserves the original language and line breaks. Look for uncertain words like **[viernes?]** and gaps like **[illegible]**. These are model estimates. Check important names, numbers and dates. Typed blocks are already saved as text.
+- When letter shape or height is ambiguous, recognition favors sentence case. Names, deliberate capitals, acronyms, units and code retain their intended case where recognized. Tap refresh to reread an older scroll. Existing transcripts stay as saved until the next read.
 - Draw a labeled flowchart with clear arrows. Recognized connections appear below the summary and in Markdown. The app draws boxes and connectors locally. Markdown exports include [Mermaid flowcharts](https://mermaid.js.org/syntax/flowchart.html). PDF keeps your original ink. Tap refresh once for sketches saved before this update.
 - Check arrow direction and labels. A graph split across several images can lose connections. Cycles, wide graphs and cross-links can appear as rows of connected pairs.
 - Current transcripts appear in Markdown and folder exports. History can retain earlier versions. A longer response can add latency and plan usage.
