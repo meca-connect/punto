@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.8
+# Hitch Scroll 0.8.9
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -28,7 +28,7 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Wi-Fi warning | Open network settings. |
 | OpenAI mark in Scrolls | Connect or manage a ChatGPT account. Gray indicates no active sign-in. |
 
-Turn the Nomad to rotate the paper, rail, library and readers. The toolbar stays on its physical edge. The icons turn in place and the title and Hitch mark stay put. Lift the pen to finish a turn. When the tablet lies flat or tilts near a diagonal, the scroll keeps its last angle. The same dot grid and handwriting fit the new width.
+Hitch Scroll follows the device rotation setting. With rotation locked, the paper uses the system's fixed angle and the app stops listening to the sensor. With auto-rotate on, turn the Nomad to rotate the paper, rail, library and readers. The toolbar stays on its physical edge. The icons turn in place and the title and Hitch mark stay put. Lift the pen to finish a turn. When the tablet lies flat or tilts near a diagonal, the scroll keeps its last angle. The same dot grid and handwriting fit the new width.
 
 Dark mode shows light ink on dark paper. It uses the Android pen renderer because the firmware overlay draws black. Returning to light mode restores your pen preference. The original strokes, recognition images, PNGs and PDFs keep their usual colors.
 

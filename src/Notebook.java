@@ -5,8 +5,12 @@ import android.app.AlertDialog;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.content.*;
+import android.database.ContentObserver;
 import android.graphics.*;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.view.*;
 import android.widget.Toast;
 import java.io.*;
@@ -18,7 +22,10 @@ public final class Notebook extends Activity {
     private SummaryPanel panel;
     TurningBody paperBody;
     private int pendingAngle=-1;
-    private boolean touching;
+    private boolean touching,resumed,automatic;
+    private final ContentObserver rotationSettings=new ContentObserver(new Handler(Looper.getMainLooper())){
+        @Override public void onChange(boolean selfChange){readRotation();}
+    };
     ActionFeed actions;
     WifiStatus wifi;
     private Bitmap export;
@@ -34,11 +41,9 @@ public final class Notebook extends Activity {
         orientation=new OrientationEventListener(this,android.hardware.SensorManager.SENSOR_DELAY_UI){
             @Override public void onOrientationChanged(int degrees){
                 // Keep the last stable quarter turn while flat or near a diagonal.
-                if(degrees==ORIENTATION_UNKNOWN||Math.abs((degrees+45)%90-45)>32)return;
+                if(!automatic||degrees==ORIENTATION_UNKNOWN||Math.abs((degrees+45)%90-45)>32)return;
                 int turn=(degrees+45)/90;
-                int angle=(4-turn)%4*90;
-                if(touching)pendingAngle=angle;
-                else sheet.turn(angle);
+                requestTurn((4-turn)%4*90);
             }
         };
         actions=new ActionFeed(this,sheet);
@@ -76,11 +81,39 @@ public final class Notebook extends Activity {
             sheet.activate();
         } else sheet.pause();
     }
+    private void requestTurn(int angle){
+        if(touching)pendingAngle=angle;
+        else sheet.turn(angle);
+    }
+    // The window is deliberately portrait, so Android cannot apply the rotation
+    // lock to the paper for us. Read the policy only when it can change.
+    private void readRotation(){
+        if(!resumed)return;
+        ContentResolver cr=getContentResolver();
+        rotationPolicy(Settings.System.getInt(cr,Settings.System.ACCELEROMETER_ROTATION,0)==1,
+            Settings.System.getInt(cr,Settings.System.USER_ROTATION,Surface.ROTATION_0));
+    }
+    void rotationPolicy(boolean follow,int locked){
+        automatic=resumed&&follow&&orientation.canDetectOrientation();
+        if(automatic){
+            orientation.enable();
+        }else{
+            orientation.disable();
+            // Replace any sensor turn queued during a stroke, even for angle zero.
+            requestTurn(locked>=Surface.ROTATION_0&&locked<=Surface.ROTATION_270?locked*90:0);
+        }
+    }
     @Override protected void onResume(){
         super.onResume();
-        if(orientation.canDetectOrientation())orientation.enable();
+        resumed=true;
+        ContentResolver cr=getContentResolver();
+        for(String key:new String[]{Settings.System.ACCELEROMETER_ROTATION,Settings.System.USER_ROTATION})
+            cr.registerContentObserver(Settings.System.getUriFor(key),false,rotationSettings);
+        readRotation();
     }
     @Override protected void onPause(){
+        resumed=automatic=false;
+        getContentResolver().unregisterContentObserver(rotationSettings);
         orientation.disable();touching=false;pendingAngle=-1;
         if(sheet!=null)sheet.pause();
         super.onPause();

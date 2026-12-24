@@ -1,6 +1,8 @@
-# Hitch Scroll 0.8.8 handoff
+# Hitch Scroll 0.8.9 handoff
 
 ## Current milestone
+
+Notebook observes Android's ACCELEROMETER_ROTATION and USER_ROTATION while resumed. A fixed angle disables the app's sensor listener and supersedes any sensor turn pending at pen-up. The app only reads these settings. BarSmoke injects locked and automatic modes in the disposable test package. Check the installed build with the sensor service to verify listener registration separately.
 
 All recognition routes share the same casing guidance for ambiguous handwriting. Preserve intentional mixed case and technical notation. The change affects new reads, with no bulk refresh or local rewriting of ink, typed blocks, or stored results. The device probe checks outgoing instructions on all three routes using a simulated service. Real handwriting accuracy still needs comparison on fresh user samples.
 

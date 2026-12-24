@@ -150,6 +150,22 @@ final class BarSmoke {
     }
     void run(){
         if(!owner.orientation.canDetectOrientation())throw new AssertionError("sensor unavailable");
+        for(int lock:new int[]{1,2,3,0}){
+            owner.rotationPolicy(false,lock);
+            owner.orientation.onOrientationChanged((lock*90+90)%360);
+            if(sheet.art.iconAngle!=lock*90||owner.paperBody.content.getRotation()!=lock*90)
+                throw new AssertionError("locked rotation "+lock);
+        }
+        owner.rotationPolicy(true,0);
+        stylus(MotionEvent.ACTION_DOWN,X[PEN],MID);
+        owner.orientation.onOrientationChanged(270);
+        if(sheet.art.iconAngle!=0)throw new AssertionError("turn during contact");
+        owner.rotationPolicy(false,0);
+        owner.orientation.onOrientationChanged(180);
+        stylus(MotionEvent.ACTION_UP,X[PEN],MID);
+        if(sheet.art.iconAngle!=0)throw new AssertionError("queued turn survived lock");
+        owner.rotationPolicy(true,0);
+        Log.i("PuntoCheck","Checked rotation locks and pending sensor events");
         turn(90,sheet.toolbar.copy(Bitmap.Config.ARGB_8888,false),sheet.camera.top);
     }
     void dialogs(){
