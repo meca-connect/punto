@@ -243,7 +243,7 @@ class ActionFeed {
             JSONArray items=old.optJSONArray("tasks");
             if(items!=null)for(int i=0;i<items.length();i++){
                 JSONObject t=items.optJSONObject(i);
-                if(t!=null&&t.optBoolean("done"))checked.add(fingerprint(t.optString("evidence")));
+                if(t!=null&&t.optBoolean("done")&&!t.optBoolean("struck"))checked.add(fingerprint(t.optString("evidence")));
             }
             prefs.edit().putStringSet("checks."+id,checked).putStringSet("seenBefore."+id,keys(old)).apply();
         }
@@ -269,6 +269,15 @@ class ActionFeed {
         if(pending.contains(id)||!document(id).has("summary")){
             pending.now(id,now());notifyView();start();
         }
+    }
+    // A completed downward gesture advances this scroll's deadline, including offline.
+    // Normal revision checks avoid resending unchanged writing on the next swipe.
+    void descended(int id){
+        if(dead||sheet.readError||id!=sheet.current||!enabled(id)||!Double.isFinite(sheet.page.inkBottom()))return;
+        if((processing==id&&!superseded)||!track(id))return;
+        JSONObject last=document(id);
+        if(last.has("revision")&&!last.has("transcript"))repeat.add(id);
+        pending.now(id,now());errors.remove(id);schedule(0);
     }
     void refresh(int id){
         if(sheet.readError||!track(id)||processing==id)return;
@@ -314,6 +323,8 @@ class ActionFeed {
                         check(client.equals(vault.selected)&&PlanLogin.signedIn(vault.current()),
                             "Reconnect the original account for this scroll.");
                         PlanLogin login=new PlanLogin(vault,h);
+                        long inputTokens=0,outputTokens=0;
+                        boolean measured=true;
                         for(int i=0;i<scan.areas.size();i+=8){
                             check(!h.closed && !superseded && enabled(id),"Update stopped.");
                             String token=login.access();
@@ -324,9 +335,18 @@ class ActionFeed {
                             h.readingInk=true;
                             try{
                                 check(!superseded,"Update stopped.");
+                                h.lastUsage=null;
                                 scan.append(doc,h.request(RESPONSES,body,token),i,end);
+                                JSONObject usage=h.lastUsage;
+                                if(usage==null||usage.optLong("input_tokens",-1)<0||usage.optLong("output_tokens",-1)<0)
+                                    measured=false;
+                                else{
+                                    inputTokens+=usage.getLong("input_tokens");
+                                    outputTokens+=usage.getLong("output_tokens");
+                                }
                             }finally{h.readingInk=false;}
                         }
+                        if(measured)doc.put("inputTokens",inputTokens).put("outputTokens",outputTokens);
                     }
                     result=doc.put("revision",revision).put("updated",System.currentTimeMillis())
                         .put("scanMs",SystemClock.elapsedRealtime()-began);

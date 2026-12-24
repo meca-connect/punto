@@ -167,9 +167,7 @@ final class Smoke {
                 s.margins.cancel();
                 event(ACTION_DOWN,1,1382,h-48);event(ACTION_UP,1,1382,h-48);
                 check(s.camera.top==h/2,"half screen rail");s.goToStart();
-                s.overview.begin(s.page,s.camera,1748,false);
-                check(s.overview.x(0)==Overview.PAD && s.overview.y(0)==Overview.PAD &&
-                    s.page.endX==0 && s.overview.x(Paper.W)<=Overview.WIDTH-Overview.PAD+1,"vertical map frame");
+                check(s.page.endX==0,"single strip");
                 for(int i=0;i<8;i++){
                     event(ACTION_DOWN,1,1200,600);
                     event(ACTION_POINTER_DOWN|256,1,1200,600,1200,800);
@@ -201,17 +199,16 @@ final class Smoke {
                 event(ACTION_POINTER_DOWN|256,1,180,200,400,200);
                 check(s.page.shown(1),"second finger rollback");
                 event(ACTION_MOVE,1,185,100,405,100);
-                check(s.moving && s.overview.y(s.preview.top)>s.overview.y(s.camera.top),"locator travel");
+                check(s.moving && s.preview.top>s.camera.top,"scroll travel");
                 Bitmap screen=Bitmap.createBitmap(s.getWidth(),s.getHeight(),Bitmap.Config.ARGB_8888);
                 Canvas output=new Canvas(screen);
                 s.onDraw(output);
-                int mx=(int)((Paper.W-Overview.WIDTH-Overview.GAP+s.overview.x(s.preview.left))*s.scale);
-                int my=s.barPx+(int)((Overview.GAP+s.overview.y(s.preview.top+s.art.visibleHeight/2))*s.scale);
-                check((screen.getPixel(mx,my)&255)<90,"locator on screen");
+                int mx=(int)((Paper.W-24)*s.scale),my=s.barPx+(int)(s.art.visibleHeight*.8*s.scale);
+                check((screen.getPixel(mx,my)&255)<90,"right thumb during movement");
                 event(ACTION_POINTER_UP|256,1,185,100,405,100);
                 event(ACTION_UP,1,185,100);
                 s.onDraw(output);
-                check(!s.moving && (screen.getPixel(mx,my)&255)>130,"locator hidden after release");
+                check(!s.moving && (screen.getPixel(mx,my)&255)<90,"right thumb after release");
                 screen.recycle();
                 check(s.camera.left==-420 && s.camera.top==1000 && s.camera.zoom==1,"pan");
                 s.camera.top-=100;
@@ -252,12 +249,8 @@ final class Smoke {
                 s.page=fixture;
                 s.redraw();
                 long start=android.os.SystemClock.uptimeMillis();
-                s.overview.changed();
-                s.overview.begin(fixture,s.camera,1748,false);
-                long built=android.os.SystemClock.uptimeMillis();
-                for(int i=0;i<120;i++)s.overview.begin(fixture,s.camera,1748,false);
-                Log.i("PuntoCheck","10k strokes, map build ms "+(built-start)+
-                        ", 120 cache hits ms "+(android.os.SystemClock.uptimeMillis()-built));
+                for(int i=0;i<120;i++)s.margins.layout(fixture,s.camera,1748);
+                Log.i("PuntoCheck","10k strokes, 120 rail layouts ms "+(android.os.SystemClock.uptimeMillis()-start));
                 start=android.os.SystemClock.uptimeMillis();
                 fixture.prepareErase(s.camera,1748);
                 Ink pass=Ink.erase();

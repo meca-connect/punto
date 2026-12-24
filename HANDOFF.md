@@ -1,8 +1,12 @@
-# Hitch Scroll 0.8.2 handoff
+# Hitch Scroll 0.8.3 handoff
 
 ## Current milestone
 
-Handwriting transcription now travels with every recognition update. Expand Transcript below the summary, or read it in Markdown. Existing results retain their revision marker so installation alone does not trigger a library-wide rescan. Explicit refresh or the next edit brings an older scroll up to date. Device tests cover synthetic Spanish transcription, uncertainty markers, overlapping lines, refresh and persistence. Accuracy on real handwriting still needs a field test.
+The top bar uses the HitchNote recorder mark, a single dark tool selection and thin dividers. Tap the mark or scroll title for the library. The miniature map has been retired. The rail thumb tracks position and visible fraction. Downward releases move recognition ahead of the idle timer. Cancelled gestures and upward travel leave the deadline alone.
+
+Pen strike-throughs on readable tasks count as completion when recognized. Underlines, circles and stars preserve open status. Manual checkbox overrides persist while the mark stays the same.
+
+Handwriting transcription now travels with every recognition update. Expand Transcript below the summary, or read it in Markdown. Existing results retain their revision marker so installation alone does not trigger a library-wide rescan. A downward scroll, explicit refresh or the next edit brings an older scroll up to date. Device tests cover synthetic Spanish transcription, uncertainty markers, overlapping lines, refresh and persistence. Accuracy on real handwriting still needs a field test.
 
 In Archive, a short tap on the body leaves a scroll in place. Hold for 550 ms to restore or tap the bottom-right × to confirm permanent deletion. The main gallery offers rename and delete on hold. Markdown.java formats the combined tab, preview and History locally. Copy and Save keep the underlying Markdown. A fifth device stage verifies permanent deletion of disposable active and archived scrolls.
 
@@ -12,7 +16,7 @@ The Nomad prototype is now Hitch Scroll. Keep the package ID `mx.punto`, the exi
 - The dot-grid canvas scrolls vertically. The right thumb follows active content. The bottom-left bubble shows the insight count. See [controls](README.md#controls).
 - Text blocks use the same undo history as strokes. The eraser targets pen strokes. Tap text to edit or delete it. On-screen editing uses a dialog. Physical keyboard events start a new block.
 - The Markdown tab combines current documents from active scrolls. Each scroll retains its own question cards, dates, summary, insights, actions and history. An erasure clears the current generated document until a fresh read. Older snapshots can still contain removed material.
-- Recognition uses the account's visible image models, preferring Astra with low effort, then Luna or a compatible fallback. The queue skips unchanged revisions and batches up to eight occupied regions per request, plus a title crop where applicable.
+- Recognition uses the account's visible image models, preferring GPT-5.4 mini, followed by Luna and compatible Sol models. Astra is excluded. Mini and Luna use reasoning effort none. The read status shows the model and, where available, actual total tokens for the most recent successful read. The queue skips unchanged revisions and batches up to eight occupied regions per request, plus a title crop where applicable.
 - [Version 3](FORMAT.md) writes a relative Markdown reference alongside the ink. Earlier formats upgrade on save. Old releases cannot read version 3. Keep all three files together after a folder export.
 
 ## Verification

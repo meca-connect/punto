@@ -172,7 +172,6 @@ public final class Notebook extends Activity {
                 invalidate(0,cy-(int)(60*scale),(int)(110*scale),cy+(int)(60*scale));
             }
         }
-        final Overview overview=new Overview();
         float eraseX,eraseY;
         long lastPen=-1000;
         boolean hovering;
@@ -222,7 +221,7 @@ public final class Notebook extends Activity {
                 newPage();
                 readError=false;diskSave();recall();
             }else load(n,false);
-            overview.changed();eraser=false;wet.setPen(!readError);remember();redraw();actions.typed(current,page);actions.sync(current);
+            eraser=false;wet.setPen(!readError);remember();redraw();actions.typed(current,page);actions.sync(current);
         }
         boolean deleted(int n){return prefs.getBoolean("deleted."+n,false);}
         boolean trashed(int n){return prefs.getBoolean("trash."+n,false);}
@@ -305,6 +304,7 @@ public final class Notebook extends Activity {
         Sheet(){
             super(Notebook.this);
             setWillNotDraw(false);
+            art.wordmark=getContext().getDrawable(getResources().getIdentifier("hitch","drawable",getContext().getPackageName()));
             disk=new Store(getFilesDir(),this::diskStatus);
             total=Math.max(disk.total(),prefs.getInt("lastId",1));
             current=Math.min(total,Math.max(1,prefs.getInt("page",1)));
@@ -356,7 +356,7 @@ public final class Notebook extends Activity {
             if(erased){actions.erased(current,page);if(titleBox.enabled&&titleBox.hasInk)details();}
             if(live==null)actions.typed(current,page);
             actions.edited(current);
-            overview.changed();saveLater();
+            saveLater();
             if(toolbar!=null){
                 invalidate(getWidth()-(int)(44*scale),barPx,getWidth(),getHeight());
                 if(camera.top>page.limit(art.visibleHeight)){redraw();remember();}
@@ -429,7 +429,6 @@ public final class Notebook extends Activity {
                     c.restore();titleBox.draw(c,preview,barPx,scale);
                     c.save();c.clipRect(0,barPx,getWidth(),getHeight());c.translate(0,barPx+preview.y(camera.top)*scale);
                     tiles.draw(c,0);c.restore();
-                    overview.draw(c,preview,barPx,scale);
                 } else {
                     c.drawBitmap(paper,0,barPx,null);
                     titleBox.draw(c,camera,barPx,scale);
@@ -570,9 +569,13 @@ public final class Notebook extends Activity {
             boolean redraw=moving;
             moving=tracking=rubbing=two=false;rub.armed=false;margins.cancel();
             if(redraw){
-                if(!cancel){camera.copy(preview);remember();redraw();}
+                if(!cancel){camera.copy(preview);settled();}
                 else invalidate();
             }
+        }
+        void settled(){
+            remember();redraw();
+            if(camera.top>anchor.top)actions.descended(current);
         }
         void moveFinger(float x,float y,long when){
             if(rubbing){sweep(x,y,27);publish();return;}
@@ -620,13 +623,10 @@ public final class Notebook extends Activity {
                 if(margins.dragging){stopGesture(true);return;}
                 margins.cancel();
                 if(rubbing){finish(true);rubbing=false;}
-                float x=e.getX(0)/scale,y=e.getY(0)/scale,u=e.getX(1)/scale,v=e.getY(1)/scale;
+                float y=e.getY(0)/scale,v=e.getY(1)/scale;
                 if(!two){
                     rub.armed=false;two=true;scroll.begin(y,v);
                 }else if(scroll.move(page,anchor,preview,art.visibleHeight,y,v)){
-                    if(!moving && action!=MotionEvent.ACTION_POINTER_UP)
-                        overview.begin(page,anchor,art.visibleHeight,
-                                (x>W-340 && y<450) || (u>W-340 && v<450));
                     moving=true;postInvalidateOnAnimation();
                 }
                 if(action==MotionEvent.ACTION_POINTER_UP)stopGesture(false);
@@ -635,7 +635,6 @@ public final class Notebook extends Activity {
             if(margins.active()){
                 float x=e.getX()/scale,y=(e.getY()-barPx)/scale;
                 if(margins.drag(x,y,page,anchor,preview,art.visibleHeight)){
-                    if(!moving)overview.begin(page,anchor,art.visibleHeight,true);
                     moving=true;postInvalidateOnAnimation();
                 }
                 if(action==MotionEvent.ACTION_UP){
@@ -644,7 +643,7 @@ public final class Notebook extends Activity {
                     if(tap&&!bubble)margins.step(page,camera,art.visibleHeight);
                     stopGesture(false);
                     if(tap&&bubble){flush();openDocument();}
-                    else if(tap){wet.clear();remember();redraw();}
+                    else if(tap){wet.clear();settled();}
                 }
                 return;
             }
@@ -660,7 +659,7 @@ public final class Notebook extends Activity {
             if(action==MotionEvent.ACTION_UP)stopGesture(false);
         }
         int hitTool(float x,float y){
-            return wifi.warning() && y>=0 && y<BAR && x>=454 && x<518?11:tool(x,y);
+            return wifi.warning() && y>=0 && y<BAR && Math.abs(x-WIFI)<37?11:tool(x,y);
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
             if(ink==null)return true;

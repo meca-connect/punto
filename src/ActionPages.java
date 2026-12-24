@@ -11,7 +11,7 @@ final class ActionPages extends InkRegions {
     final boolean titleInk;
     ActionPages(Ink.Page p){this(p,false);}
     ActionPages(Ink.Page p,boolean box){super(p);titleInk=box&&TitleBox.written(p);}
-    // Trim unused margins before allocation and encoding. Keep native pen resolution.
+    // Trim unused margins before allocation and encoding. Keep small crops at native resolution and cap the longest side of dense ones.
     Rect crop(Area a){
         Rect box=new Rect();
         for(int i=0;i<page.cursor;i++){
@@ -27,9 +27,10 @@ final class ActionPages extends InkRegions {
         return box;
     }
     String image(Area a,Rect box)throws Exception{
-        Bitmap bm=Bitmap.createBitmap(box.width(),box.height(),Bitmap.Config.ARGB_8888);
+        float scale=Math.min(1f,1360f/Math.max(box.width(),box.height()));
+        Bitmap bm=Bitmap.createBitmap((int)Math.ceil(box.width()*scale),(int)Math.ceil(box.height()*scale),Bitmap.Config.ARGB_8888);
         try{
-            AndroidPaper art=new AndroidPaper();art.canvas=new Canvas(bm);
+            AndroidPaper art=new AndroidPaper();art.canvas=new Canvas(bm);art.canvas.scale(scale,scale);
             art.view.set(a.x+box.left,a.y+box.top,1);art.visibleHeight=box.height();art.render(page,null);
             art.canvas.drawColor(Color.WHITE,PorterDuff.Mode.DST_OVER);
             ByteArrayOutputStream data=new ByteArrayOutputStream();
@@ -57,7 +58,7 @@ final class ActionPages extends InkRegions {
             "including headings, questions, completed entries, lists, names and numbers. Preserve the writer's words, "+
             "spelling, original languages, punctuation, line breaks and paragraphs. Use context to read messy script. "+
             "Mark uncertain readings as [word?] and unreadable spans as [illegible]. Never guess missing details. "+
-            "Omit crossed-out and erased text, printed keyboard text and repeated portions of overlapping crops. "+
+            "Retain readable struck tasks. Omit other crossed-out text, erased ink, keyboard text and overlapping duplicates. "+
             "Do not summarize, translate, correct, add answers or insert region labels in transcript. "+
             "If there is no handwriting return an empty transcript. The following rules govern the other fields. "+
             "If a line contains the standalone word title, título or titulo (case insensitive), transcribe the entire "+
@@ -69,18 +70,22 @@ final class ActionPages extends InkRegions {
             "Insights are at most three short, non-obvious decisions, connections or blockers actually supported by the writing. "+
             "Do not repeat the summary, highlights or tasks. No generic advice or guesses. "+
             "Each insight, highlight and task is {\"text\":\"short phrase\",\"evidence\":\"exact supporting words\",\"region\":1,\"starred\":false}. "+
-            "Use the correct region number and stable evidence. Tasks are explicit unfinished commitments only. Start with a verb. "+
+            "Use the correct region number and stable evidence. Tasks are explicit commitments. Start with a verb. "+
+            "Include readable tasks crossed off with a pen. Add \"struck\":true only for a deliberate line through "+
+            "the middle of the task words. Keep the task and its exact evidence. For open tasks use \"struck\":false. "+
+            "Stars, circles, underlines, highlighter shading, stray strokes and a single corrected word never count. "+
+            "If uncertain leave it open. Never resurrect erased tasks. "+
             "Look for dates, deadlines, times, ranges, appointments and reminders in typed and handwritten text, "+
             "including Spanish and English abbreviations, relative dates and numeric formats. For each distinct event "+
             "put {\"text\":\"when — event\",\"evidence\":\"exact source phrase\",\"region\":1} in dates. "+
             "Keep the original wording of the date, time and time zone. Never infer a year or resolve relative or ambiguous dates. "+
             "Dates do not create tasks. Include a deadline in its matching task if present. "+
-            "Keep dates and owners only if given. Exclude crossed out, erased, completed, duplicate or illegible content. "+
+            "Keep dates and owners only if given. Exclude erased, duplicate or illegible content. "+
             "Never turn questions into tasks. For direct handwritten questions only, including those ending in ?, use "+
             "{\"q\":\"verbatim question in the original language\",\"answer\":\"one concise sentence\",\"region\":1} in questions. Leave uncertain answers empty. "+
             "Never place answers elsewhere. Use empty arrays when appropriate. For an unreadable handwritten line keep [illegible] in transcript.";
         return new JSONObject().put("model",model)
-            .put("reasoning",new JSONObject().put("effort",PlanLogin.LUNA.equals(model)?"none":"low"))
+            .put("reasoning",new JSONObject().put("effort",(PlanLogin.MINI.equals(model)||PlanLogin.LUNA.equals(model))?"none":"low"))
             .put("stream",true).put("store",false)
             .put("instructions",instructions).put("input",new JSONArray().put(new JSONObject()
             .put("role","user").put("content",input))).toString();
@@ -179,6 +184,7 @@ final class ActionPages extends InkRegions {
             JSONObject item=items.getJSONObject(j);
             String text=clean(item,"text"),quote=type.equals("highlights")?text:clean(item,"evidence");
             boolean star=item.optBoolean("starred");
+            boolean struck=type.equals("tasks")&&Boolean.TRUE.equals(item.opt("struck"));
             int source=item.getInt("region")-1;
             check(source>=start && source<end,"Invalid source. Previous document kept.");
             Area area=areas.get(source);
@@ -187,11 +193,16 @@ final class ActionPages extends InkRegions {
                 JSONObject old=out.getJSONObject(k);
                 if((type.equals("insights")||norm(text).equals(norm(old.getString("text"))))&&norm(quote).equals(norm(old.getString("evidence")))){
                     if(star)old.put("starred",true);
+                    if(struck)old.put("struck",true).put("done",true);
                     duplicate=true;break;
                 }
             }
-            if(!duplicate)out.put(new JSONObject().put("text",text).put("evidence",quote)
-                .put("x",area.x).put("y",area.y).put("starred",star));
+            if(!duplicate){
+                JSONObject entry=new JSONObject().put("text",text).put("evidence",quote)
+                    .put("x",area.x).put("y",area.y).put("starred",star);
+                if(struck)entry.put("struck",true).put("done",true);
+                out.put(entry);
+            }
         }
     }
     static JSONArray prioritized(JSONArray items){
@@ -212,11 +223,13 @@ final class ActionPages extends InkRegions {
             JSONObject n=now.getJSONObject(i);
             for(int j=0;j<prior.length();j++){
                 JSONObject p=prior.getJSONObject(j);
-                if(used.contains(j)||!p.optBoolean("done"))continue;
+                if(used.contains(j))continue;
+                // A changed pen mark takes precedence. Keep manual overrides of unchanged marks.
+                if(p.optBoolean("struck")!=n.optBoolean("struck")||!p.has("done"))continue;
                 String quote=norm(n.getString("evidence"));
                 if((quote.length()>=5 && quote.equals(norm(p.getString("evidence")))) ||
                         norm(n.getString("text")).equals(norm(p.getString("text")))){
-                    n.put("done",true);used.add(j);break;
+                    n.put("done",p.optBoolean("done"));used.add(j);break;
                 }
             }
         }

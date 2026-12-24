@@ -5,14 +5,16 @@ abstract class Paper {
     static final int W=1404, BAR=124, STEP=60, BLACK=0xff111111, WHITE=0xffffffff;
     static final int PEN=0, RUBBER=1, UNDO=2, REDO=3, NOTES=4, ARCHIVE=5,
                      PLUS=6, SUMMARY=7;
-    static final int[] X={72,176,304,404,740,1189,1332,1054};
+    static final int[] X={254,354,470,570,854,1210,1330,1100};
+    static final int WIFI=658;
     final Viewport view=new Viewport();
     float visibleHeight=1748;
     String title="";
     static final int MID=BAR/2;
     static int tool(float x, float y) {
         if (y<4 || y>=BAR-4) return -1;
-        for (int i=0;i<X.length;i++) if (Math.abs(x-X[i])<(i==NOTES?221:50)) return i;
+        if(x>=12&&x<192)return NOTES;
+        for(int i=0;i<X.length;i++)if(Math.abs(x-X[i])<(i==NOTES?156:49))return i;
         return -1;
     }
     abstract void box(float l,float t,float w,float h,float radius,int color, float outline);
@@ -43,16 +45,18 @@ abstract class Paper {
                 stroke(s);
         }
     }
+    void brand(){text("hitch.",99,MID,BLACK,48);}
     final void bar(Ink.Page page, boolean eraser, int current, int total, boolean problem) {
         box(0,0,W,BAR,0,WHITE,0);
-        line(0xffaaaaaa,2,0,BAR-1,W,BAR-1);
-        for(int x:new int[]{240,1267})line(0xffbbbbbb,2,x,42,x,82);
+        brand();
+        line(BLACK,2,24,BAR-2,W-24,BAR-2);
+        for(int x:new int[]{195,412,1040,1270})line(0xffaaaaaa,2,x,37,x,87);
         for(int id=0;id<X.length;id++) {
             int x=X[id],y=MID;
             boolean active=(id==(eraser?RUBBER:PEN));
             boolean off=(id==UNDO && page.cursor==0) || (id==REDO && page.cursor==page.strokes.size());
-            int c=off ? 0xffbbbbbb : active && id<=RUBBER ? WHITE : BLACK;
-            if(active && id<=RUBBER) box(x-42,y-42,84,84,22,BLACK,0);
+            int c=off?0xffb0b0b0:active?WHITE:BLACK;
+            if(active)box(x-39,y-39,78,78,9,BLACK,0);
             switch(id) {
                 case PEN:
                     line(c,4.6f,x-21,y+21,x-16,y+4,x+9,y-21,x+21,y-9,x-4,y+16,x-21,y+21);
@@ -72,14 +76,13 @@ abstract class Paper {
                     break;
                 case NOTES:
                     String name=title.isEmpty()?"Scroll "+(current<10?"0":"")+current:title;
-                    text(problem?"SAVE !":name,x-10,y,c,name.length()>18?27:32);
-                    line(c,3.8f,x+192,y-4,x+202,y+6,x+212,y-4);
+                    text(problem?"SAVE !":name,x-14,y,c,name.length()>16?27:32);
+                    line(c,4,x+131,y-5,x+141,y+5,x+151,y-5);
                     break;
                 case SUMMARY:
-                    box(x-43,y-40,86,80,19,BLACK,0);
                     for(int n=-1;n<=1;n++){
-                        point(x-23,y+n*16,3,WHITE);
-                        line(WHITE,4,x-10,y+n*16,x+23,y+n*16);
+                        box(x-24,y+n*16-3,6,6,1,c,0);
+                        line(c,4.5f,x-7,y+n*16,x+(n==1?12:24),y+n*16);
                     }
                     break;
                 case ARCHIVE:
@@ -87,8 +90,7 @@ abstract class Paper {
                     box(x-20,y-7,40,28,2,c,4);
                     line(c,4,x-6,y+3,x+6,y+3);break;
                 case PLUS:
-                    box(x-34,y-34,68,68,34,BLACK,3.5f);
-                    line(c,4,x-15,y,x+15,y);line(c,4,x,y-15,x,y+15);break;
+                    line(c,5,x-22,y,x+22,y);line(c,5,x,y-22,x,y+22);break;
             }
         }
     }

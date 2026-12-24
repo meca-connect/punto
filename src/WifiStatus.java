@@ -55,11 +55,13 @@ final class WifiStatus extends BroadcastReceiver {
         catch(ActivityNotFoundException e){Toast.makeText(owner,"Open Wi-Fi in Settings",Toast.LENGTH_SHORT).show();}
     }
     void draw(Canvas c){
+        c.save();c.translate(Paper.WIFI-486,0);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStrokeCap(Paint.Cap.ROUND);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4.5f);p.setColor(Color.BLACK);
         for(int r:new int[]{19,31})c.drawArc(486-r,79-r,486+r,79+r,222,96,false,p);
         p.setStyle(Paint.Style.FILL);c.drawCircle(486,76,4,p);
         p.setColor(Color.WHITE);p.setStrokeWidth(11);c.drawLine(466,41,505,82,p);
         p.setColor(Color.BLACK);p.setStrokeWidth(5);c.drawLine(466,41,505,82,p);
+        c.restore();
     }
 }

@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.2
+# Hitch Scroll 0.8.3
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -17,11 +17,11 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Quick one-finger rub | Reverse direction twice within 650 ms. Undo restores the entire pass. Disable under More. |
 | Double-tap with a finger | Insert a text block. Tap existing text to edit or delete it. |
 | Physical keyboard | Start typing to open a block. Ctrl+Enter saves it. Enter adds a line. |
-| Two fingers | Move vertically at fixed scale. A temporary overview shows your location. |
+| Two fingers | Move vertically at fixed scale. A single rectangle on the right shows your visible fraction and position. |
 | Right rail | Tap above or below the thumb center for half a screen or drag for longer travel. The range follows the lowest active content with half a screen of breathing room. |
 | Bottom-left bubble | See the number of insights. A dark bubble marks new evidence. Tap to read. |
 | Curved arrows | Undo and redo handwriting, erasures and text edits. A new edit replaces the redo branch. |
-| Toolbar title | Tap for the library or hold to export the visible ink as a PNG. Hold a scroll card in the library to rename or delete it. |
+| Toolbar title | Tap the title or hitch. mark for the library or hold to export the visible ink as a PNG. Hold a scroll card in the library to rename or delete it. |
 | Magnifier in Scrolls | Find recent ink. Repeated taps cycle through older wide scrolls. |
 | Archive box | Tap to archive the current scroll or hold to delete. In Archive, hold a card to restore it. Tap its bottom-right × and confirm to permanently delete it. |
 | Wi-Fi warning | Open network settings. |
@@ -31,14 +31,15 @@ The toolbar keeps its physical height when rotating. Scrolls use a single width 
 
 ## Reading a scroll
 
-Tap the list icon or left bubble. When connected, automatic updates run after five seconds without edits while the app is open. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
+Tap the list icon or left bubble. When connected, moving down the scroll starts a read on release, including half-screen taps on the rail. Otherwise edits trigger an update after five idle seconds while the app is open. Unchanged handwriting with a current transcript is skipped. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
 
-- Tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. The app keeps the original ink.
+- Tap **+ Transcript** below the summary to read and select the handwritten text. A manual refresh or an automatic read after an edit includes transcription in the same request. To transcribe an older, unchanged scroll, tap the circular arrow once. Moving down an older scroll also requests its missing transcript. The app keeps the original ink.
 - The transcript preserves the original language and line breaks. Look for uncertain words like **[viernes?]** and gaps like **[illegible]**. These are model estimates. Check important names, numbers and dates. Typed blocks are already saved as text.
 - Current transcripts appear in Markdown and folder exports. History can retain earlier versions. A longer response can add latency and plan usage.
 - Circle key words. Put a star beside an important fact or task. Tap a highlight, insight, date or task to return to the source region.
 - The model looks for dates, deadlines and times in the writing. Ambiguous dates and relative expressions should stay as written. Nothing creates calendar events.
 - Tap a question card to reveal its answer. Hold a question with a source location to jump back. The transcription and answer are included in Markdown.
+- Draw a pen line through the middle of a task. On the next read, a recognized strike-through keeps the task and marks it complete in Markdown. An underline, circle or star alone leaves it open. Erase just the line to reopen it, or use the checkbox to correct recognition.
 - Check off tasks locally. A refresh matches tasks by text or supporting words. Erasing invalidates the current generated document immediately. Previous History entries and undo records can retain older text.
 - Check recognition, answers, dates and deadlines against the original. The model can get them wrong.
 
@@ -50,9 +51,9 @@ PDFs contain the title and active writing on portrait sheets. The editable file 
 
 ## Data and privacy
 
-When connected, editing a scroll or requesting its summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
+When connected, editing a scroll, scrolling down or requesting its summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
 
-Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. It selects an image-capable model offered to the account, preferring [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Availability depends on the account. No API key is needed.
+Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. It selects an image-capable model offered to the account, preferring [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini), followed by Luna and compatible Sol models. Astra is excluded. The reader shows the model used for the last successful read and combined input and output tokens when reported for every batch. These counts describe that read only. They do not measure the remaining plan allowance. Availability depends on the account. No API key is needed.
 
 Ink, checkmarks and snapshot history stay in private app storage. Signing out preserves local data. The app uses Android Keystore to protect account credentials. Network and Wi-Fi permissions support sign-in, recognition and the offline indicator. There is no microphone, USB sharing service or desktop relay.
 

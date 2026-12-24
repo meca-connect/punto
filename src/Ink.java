@@ -24,7 +24,7 @@ final class Ink {
     static Ink typed(String value,double left,double top,int width,int height,int prior){
         Ink s=new Ink(false,2,left,top,1);
         s.text=value;s.replaces=prior;
-        // Two corners are for the overview and navigation only.
+        // Two corners define text bounds for navigation and hit testing.
         s.add(16L<<40);
         s.add((16L<<40)|((long)height<<24)|((long)width<<4));
         return s;

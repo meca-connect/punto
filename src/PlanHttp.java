@@ -41,7 +41,10 @@ class PlanHttp {
         return new Problem("Request failed"+(status>0?" (HTTP "+status+")":"")+
                 (code.matches("[a-zA-Z0-9_]{1,70}")?" · "+code:"")+".");
     }
-    static String stream(BufferedReader in)throws Exception{
+    JSONObject lastUsage;
+    static String stream(BufferedReader in)throws Exception{return stream(in,null);}
+    static String stream(BufferedReader in,PlanHttp meter)throws Exception{
+        if(meter!=null)meter.lastUsage=null;
         StringBuilder text=new StringBuilder();
         String line;
         while((line=in.readLine())!=null){
@@ -55,6 +58,8 @@ class PlanHttp {
             if("response.refusal.delta".equals(type))text.append(e.getString("delta"));
             if("response.completed".equals(type)){
                 check(text.toString().trim().length()>0,"Empty recognition result. Try again.");
+                JSONObject response=e.optJSONObject("response");
+                if(meter!=null&&response!=null)meter.lastUsage=response.optJSONObject("usage");
                 return text.toString().trim();
             }
             if("response.failed".equals(type)||"error".equals(type)||"response.incomplete".equals(type)){
@@ -101,7 +106,7 @@ class PlanHttp {
                 throw failure(code,status);
             }
             try(InputStream raw=c.getInputStream()){
-                if(chat)return stream(new BufferedReader(new InputStreamReader(raw,StandardCharsets.UTF_8)));
+                if(chat)return stream(new BufferedReader(new InputStreamReader(raw,StandardCharsets.UTF_8)),this);
                 return read(raw);
             }
         }finally{active=null;c.disconnect();}

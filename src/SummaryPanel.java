@@ -92,7 +92,12 @@ final class SummaryPanel extends Dialog {
         if(login!=null&&!PlanLogin.signedIn(login.vault.current()))return "Connect ChatGPT for automatic summaries.";
         String state=feed.statusFor(id);
         long last=feed.document(id).optLong("updated");
-        if(last>0&&state.equals("Up to date."))return "Updated "+ActionFeed.time(last);
+        if(last>0&&state.equals("Up to date.")){
+            JSONObject doc=feed.document(id);
+            String model=doc.optString("model");
+            String usage=doc.has("inputTokens")?" · "+(doc.optLong("inputTokens")+doc.optLong("outputTokens"))+" tokens":"";
+            return "Updated "+ActionFeed.time(last)+(model.isEmpty()?"":" · "+model)+usage;
+        }
         return state;
     }
     void options(){
@@ -308,7 +313,7 @@ final class SummaryPanel extends Dialog {
     void signIn(String prior){
         if(!online())return;
         new AlertDialog.Builder(getContext()).setTitle("Automatic summaries")
-            .setMessage("Connecting sends images of each scroll you edit or request a summary for to OpenAI on your ChatGPT plan. This includes typed text and off-screen handwriting. Updates run after five seconds of inactivity while Hitch Scroll is open. Use More to pause a scroll.")
+            .setMessage("Hitch Scroll sends images of active writing to OpenAI on your ChatGPT plan, including typed text and off-screen handwriting. Scrolling down, tapping refresh or pausing for five seconds after an edit can trigger transcription and summaries. Use the three-dot menu to pause a scroll.")
             .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->authorize(prior)).show();
     }
     void authorize(String prior){

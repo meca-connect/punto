@@ -60,6 +60,7 @@ final class Check extends Paper {
     void run()throws Exception {
         for(int i=0;i<X.length;i++)assert tool(X[i],MID)==i;
         assert tool(10,BAR+2)==-1;
+        assert tool(90,MID)==NOTES&&tool(WIFI,MID)==-1;
         Ink a=new Ink(false); assert a.input(90,150,0.2f,false);
         assert !a.input(90,150,0.3f,false);
         assert !a.input(90.125f,150,0.3f,false);

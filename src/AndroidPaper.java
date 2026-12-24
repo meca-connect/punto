@@ -5,6 +5,12 @@ import android.graphics.*;
 /** The toolbar and paper are cached separately. Only the ink mask changes on moves. */
 final class AndroidPaper extends Paper {
     Canvas canvas;
+    android.graphics.drawable.Drawable wordmark;
+    @Override void brand(){
+        if(wordmark==null){super.brand();return;}
+        wordmark.setBounds(10,-28,190,152);
+        wordmark.draw(canvas);
+    }
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint clear=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -30,8 +36,8 @@ final class AndroidPaper extends Paper {
     }
     void text(String s,float x,float y,int color,float size) {
         paint.setStyle(Paint.Style.FILL); paint.setColor(color);paint.setTextSize(size);
-        if(paint.measureText(s)>366)s=android.text.TextUtils.ellipsize(s,
-                new android.text.TextPaint(paint),366,android.text.TextUtils.TruncateAt.END).toString();
+        if(paint.measureText(s)>267)s=android.text.TextUtils.ellipsize(s,
+                new android.text.TextPaint(paint),267,android.text.TextUtils.TruncateAt.END).toString();
         canvas.drawText(s,x,y-(paint.ascent()+paint.descent())*0.5f,paint);
     }
     void line(int c,float width,float... xy){

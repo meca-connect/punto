@@ -16,9 +16,9 @@ import static mx.punto.PlanHttp.*;
 /** Public OAuth client. Only the user's browser sees their ChatGPT sign-in. */
 final class PlanLogin {
     static final String NEW="dynamic_agent_client";
-    static final String ASTRA="gpt-6.3-astra";
+    static final String MINI="gpt-5.4-mini";
     static final String LUNA="gpt-6-luna";
-    private static final List<String> VISION=Arrays.asList(ASTRA,LUNA,"gpt-5.4-mini","gpt-6.2-sol","gpt-6.1-sol");
+    private static final List<String> VISION=Arrays.asList(MINI,LUNA,"gpt-6.2-sol","gpt-6.1-sol");
     static String choose(JSONArray models)throws Exception{
         for(String slug:VISION)for(int i=0;i<models.length();i++){
             JSONObject m=models.getJSONObject(i);
@@ -172,7 +172,7 @@ final class PlanLogin {
     void catalog(JSONObject account)throws Exception{
         check(granted(account),"Enable plan usage in ChatGPT.");
         JSONArray models=new JSONObject(http.request(CATALOG,null,account.getString("access_token"))).getJSONArray("models");
-        account.put("vision",choose(models)).put("visionVersion",2).put("catalogTime",System.currentTimeMillis());
+        account.put("vision",choose(models)).put("visionVersion",3).put("catalogTime",System.currentTimeMillis());
         account.remove("astra");
         vault.save(account.getString("client_id"),account,true);
     }
@@ -187,7 +187,7 @@ final class PlanLogin {
             update(a,response);vault.save(id,a,true);
             check(granted(a),"Your account no longer allows plan usage.");
         }
-        if(a.optInt("visionVersion")!=2||!VISION.contains(model())||System.currentTimeMillis()-a.optLong("catalogTime")>3600000)catalog(a);
+        if(a.optInt("visionVersion")!=3||!VISION.contains(model())||System.currentTimeMillis()-a.optLong("catalogTime")>3600000)catalog(a);
         return a.getString("access_token");
     }
     boolean logout()throws Exception{

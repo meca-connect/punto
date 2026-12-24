@@ -21,11 +21,11 @@ final class PanelSmoke {
         volatile int requests, singleNotes, wideNotes;
         @Override boolean offline(WifiStatus wifi){return disconnected;}
         @Override String request(String url,String body,String access)throws Exception{
-            if(CATALOG.equals(url))return "{\"models\":[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"},{\"slug\":\"gpt-6-luna\",\"visibility\":\"list\"}]}";
+            if(CATALOG.equals(url))return "{\"models\":[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"},{\"slug\":\"gpt-6-luna\",\"visibility\":\"list\"},{\"slug\":\"gpt-5.4-mini\",\"visibility\":\"list\"}]}";
             ok(RESPONSES.equals(url) && "testing".equals(access),"unexpected request");
             JSONObject data=new JSONObject(body);
             ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
-            ok(PlanLogin.ASTRA.equals(data.getString("model"))&&"low".equals(data.getJSONObject("reasoning").getString("effort")),"model");
+            ok(PlanLogin.MINI.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
             requests++;
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
             boolean wide=parts.length()==4;
@@ -53,6 +53,7 @@ final class PanelSmoke {
                 }finally{image.recycle();}
             }
             String answer="{\"tasks\":[{\"text\":\"Test task\",\"evidence\":\"Test evidence\",\"region\":1},"+
+                "{\"text\":\"Call Ada\",\"evidence\":\"Call Ada\",\"region\":1,\"struck\":true},"+
                 "{\"text\":\"Priority\",\"evidence\":\"Priority task\",\"starred\":true,\"region\":1}],"+
                 "\"summary\":\"Test summary\",\"highlights\":[{\"text\":\"Marked text\",\"region\":1}],"+
                 "\"questions\":[{\"q\":\"Test question?\",\"answer\":\"Only in Markdown\"}]}";
@@ -61,7 +62,7 @@ final class PanelSmoke {
                 .put("dates",new JSONArray().put(new JSONObject().put("text","03/04 — reunión").put("evidence","reunión 03/04").put("region",1)))
                 .put("insights",new JSONArray().put(new JSONObject().put("text","New fact").put("evidence","Source").put("region",1))).toString();
             return stream(new BufferedReader(new StringReader("data: "+new JSONObject()
-                .put("type","response.output_text.delta").put("delta",answer)+"\n\ndata: {\"type\":\"response.completed\"}\n\n")));
+                .put("type","response.output_text.delta").put("delta",answer)+"\n\ndata: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":135,\"output_tokens\":66}}}\n\n")),this);
         }
     }
     PanelSmoke(Notebook.Sheet s){
@@ -90,7 +91,7 @@ final class PanelSmoke {
     }
     void start()throws Exception{
         ok("gpt-6.2-sol".equals(PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6-luna\",\"visibility\":\"hide\"},{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]"))),"model fallback");
-        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"unknown\",\"visibility\":\"list\"}]"));
+        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"}]"));
             throw new AssertionError("unexpected model");}catch(Problem good){}
         String path="http://127.0.0.1:1234/auth/callback?state=xyz&code=sample&client_id=example";
         ok(PlanLogin.validateCallback(Uri.parse(path),"xyz",null).equals("example"),"callback");
@@ -100,7 +101,7 @@ final class PanelSmoke {
         }
         try{stream(new BufferedReader(new StringReader("data: {\"type\":\"response.output_text.delta\",\"delta\":\"partial\"}\n")));
             throw new AssertionError("incomplete stream");}catch(Problem expected){}
-        if(a.wifi.warning())ok(sheet.hitTool(486,62)==11,"wifi hit");
+        if(a.wifi.warning())ok(sheet.hitTool(Paper.WIFI,62)==11,"wifi hit");
         sheet.switchTo(2);
         Ink.Page p=sheet.page;
         for(int j:new int[]{0,12000}){
@@ -112,6 +113,13 @@ final class PanelSmoke {
         ActionPages scan=new ActionPages(sheet.page);
         scan.areas.clear();
         scan.areas.add(new InkRegions.Area(0,0));scan.areas.add(new InkRegions.Area(0,InkRegions.DY));
+        JSONObject struck=ActionPages.blank();
+        scan.append(struck,"{\"summary\":\"\",\"transcript\":\"Call\",\"tasks\":[{\"region\":1,\"text\":\"Call\",\"evidence\":\"Call her\",\"struck\":true}]}",0,1);
+        JSONObject open=new JSONObject(struck.toString());
+        open.getJSONArray("tasks").getJSONObject(0).remove("struck");
+        open.getJSONArray("tasks").getJSONObject(0).remove("done");
+        ActionPages.carryChecks(struck,open);
+        ok(!open.getJSONArray("tasks").getJSONObject(0).optBoolean("done"),"remove strike reopens");
         String overlap="Esta línea se repite";
         ok(scan.joinTranscript("Inicio\n"+overlap,overlap+"\nFin",1).equals("Inicio\n"+overlap+"\n\nFin"),"overlap");
         ok(scan.joinTranscript("si","si",1).equals("si\n\nsi"),"short repetition retained");
@@ -136,7 +144,13 @@ final class PanelSmoke {
                     feed.saveScan(8,ActionPages.blank().put("updated",200L));
                     ok(new ActionFeed(a,sheet).historyMarkdown(8).contains("Legacy answer"),"prior result preserved");
                     feed.edited(1);feed.edited(2);
-                    feed.pending.now(1,0);feed.pending.now(2,0);
+                    sheet.anchor.copy(sheet.camera);sheet.preview.copy(sheet.camera);
+                    sheet.preview.top+=200;sheet.moving=true;sheet.stopGesture(true);
+                    ok(feed.pending.delay(android.os.SystemClock.uptimeMillis())>0,"cancel leaves idle timer");
+                    sheet.preview.top=sheet.camera.top+200;sheet.moving=true;sheet.stopGesture(false);
+                    ok(feed.pending.next()==2&&feed.pending.delay(android.os.SystemClock.uptimeMillis())==0,
+                        "downward release accelerates only this scroll");
+                    feed.pending.now(1,0);
                     feed.start();ok(stub.requests==0&&feed.pending.size()==2,"offline guard");
                     stub.disconnected=false;
                     feed.start();waitFor(1);
@@ -147,6 +161,9 @@ final class PanelSmoke {
                     ok(feed.unread(1)&&!feed.unread(2)&&feed.insightCount(1)==1,"unread");
                     ok(ActionPages.explicitTitle("on title - Road map").equals("Road map"),"inline title");
                     String md=panel.text();
+                    ok(md.contains("- [x] Call Ada")&&md.contains("- [ ] ★ Priority")&&md.contains("- [ ] Test task"),
+                        "pen strike is done, star is open");
+                    ok(panel.message().contains("201 tokens")&&panel.message().contains("gpt-5.4-mini"),"model and usage");
                     ok(md.contains("## Transcript\n\nLlamar a Ana\n[viernes?] a las 10\n\n[illegible]")&&
                         !md.contains("Otra libreta")&&feed.markdown(1).contains("Otra libreta"),"per-scroll transcript");
                     ok(panel.transcriptText.getVisibility()==View.GONE,"compact transcript");
@@ -167,17 +184,21 @@ final class PanelSmoke {
                     card.getChildAt(0).performClick();
                     ok(card.getChildAt(1).getVisibility()==View.VISIBLE&&
                         ((android.widget.TextView)card.getChildAt(1)).getText().toString().equals("Only in Markdown"),"expand answer");
-                    ok(sheet.hitTool(1054,62)==Paper.SUMMARY,"summary button");
+                    ok(sheet.hitTool(Paper.X[Paper.SUMMARY],62)==Paper.SUMMARY,"summary button");
                     feed.checked(2,feed.document(2).getJSONArray("tasks").getJSONObject(0),true);
+                    feed.checked(2,feed.document(2).getJSONArray("tasks").getJSONObject(1),false);
+                    ok(panel.text().contains("- [ ] Call Ada"),"manual reopen");
                     feed.edited(2);
                     // Advance just the test deadline, avoiding a five-second wall clock wait.
-                    feed.pending.now(2,0);feed.start();waitFor(2);
+                    sheet.anchor.copy(sheet.camera);sheet.camera.top+=200;sheet.settled();
+                    feed.start();waitFor(2);
                 }else if(phase==2){
                     ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
                     ok("Update".contentEquals(panel.updateButton.getContentDescription()),"refresh icon");
                     panel.updateButton.performClick();waitFor(3);
                 }else{
                     ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Fixture A"),"scoped refresh");
+                    ok(panel.text().contains("- [ ] Call Ada"),"preserve manual override on refresh");
                     ok(panel.transcriptOpen&&new ActionFeed(a,sheet).markdown(2).contains("Llamar a Ana"),"refresh transcript");
                     ok(feed.prefs.getInt("count.2",0)==0,"identical update archived twice");
                     feed.pause(1);feed.edited(1);

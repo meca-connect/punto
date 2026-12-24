@@ -81,6 +81,10 @@ final class Library extends Dialog {
         LinearLayout top=new LinearLayout(getContext());top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(px(32),0,px(32),0);
         new PanelIcon(top,px(112),PanelIcon.Mark.BACK,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
+        ImageView brand=new ImageView(getContext());
+        brand.setImageResource(getContext().getResources().getIdentifier("hitchnote","drawable",getContext().getPackageName()));
+        brand.setContentDescription("HitchNote");
+        top.addView(brand,px(244),px(62));
         if(trash)top.addView(label("Archive",47,true),px(280),px(120));
         else{
             tab(top,"Scrolls",!md,()->display(false));

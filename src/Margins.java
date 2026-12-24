@@ -23,7 +23,7 @@ final class Margins {
     void layout(Ink.Page page,Viewport v,float h){
         double range=page.limit(h)-page.startY;
         float track=h-80;
-        length=Math.min(track,Math.max(96,(float)(track*h/(range+h))));
+        length=Math.min(track,Math.max(24,(float)(track*h/(range+h))));
         travel=track-length;
         top=40+(range<=0?0:(float)(travel*(v.top-page.startY)/range));
     }
@@ -34,7 +34,6 @@ final class Margins {
         p.setColor(0xffbbbbbb);c.drawRect(W-25,40,W-22,h-40,p);
         if(travel>0){
             p.setColor(BLACK);c.drawRect(W-31,top,W-16,top+length,p);
-            p.setColor(WHITE);c.drawRect(W-31,top+length/2-2,W-16,top+length/2+2,p);
         }
         float y=bubbleY(h);
         p.setColor(unread?BLACK:WHITE);c.drawCircle(48,y,36,p);
