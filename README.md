@@ -1,67 +1,65 @@
-# Punto 0.7.1 · Handwriting for the Supernote Nomad
+# Hitch Scroll 0.8.0
 
-Punto is a handwriting app for the Supernote Nomad. It uses a Rust pen filter and a native Android interface. Write offline, or connect a ChatGPT plan to turn a note into a short summary and a checklist.
+A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
-**Circle a phrase** to highlight it. **Star an action** to put it first. Tap the black list icon in the toolbar to see the results. Tap a highlight or an action to jump back to its part of the canvas.
+## First scroll
 
-## Getting started
+Tap **+**. Write in the title box or tap it with a finger to type a name. A written line such as **Title: Studio visit** or **Título: Visita al taller** names the scroll when recognized. Typed title lines work locally. A manual rename holds until an explicit title changes. A blank scroll starts with a number.
 
-Punto is an independent prototype. It keeps its own notebooks, separate from the built-in Supernote Notes app. [Build and install on Windows](NOTES.md#build). A build signed with a different key cannot update an existing installation. Keep the original signing key if you intend to ship updates.
-
-Open the list icon and choose **Connect** for automatic summaries. Handwriting works without a login. A connected account uses your ChatGPT allowance. See [data and privacy](#data-and-privacy) before connecting.
-
-## Canvas
-
-Each new note is one screen wide. Write down the canvas and scroll vertically with two fingers. Punto remembers your position and uses a fixed scale. On older wide notes, use **Find ink** repeatedly to reach writing from earlier horizontal positions. The saved strokes keep their original coordinates.
+Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab collects current documents for active scrolls, newest scroll first. Tap a document to open its source. Archive and empty documents stay out of this view.
 
 ## Controls
 
 | Gesture or button | Result |
 | --- | --- |
-| Pen | Write with a pressure-sensitive fine tip. |
-| Two fingers together | Scroll up or down. Diagonal drags move only vertically. Pinching leaves scale unchanged. |
-| Miniature overview | Appears while scrolling. Gray marks show the ink in the note. The black outline follows your screen. Lift to hide it. |
-| Eraser | Remove entire strokes you cross. Tap Pen to return. A reported eraser tip or held stylus button also works. |
-| Quick one-finger rub | Move back, forward and back across the ink within 0.65 seconds. Lift to commit. A second finger cancels it. One Undo restores the entire pass. |
-| Curved arrows | Undo and redo. Writing after Undo replaces the redo branch. |
-| Note title | Open the gallery. Tap a thumbnail to open it or hold it to rename the note. |
-| Crossed-out Wi-Fi | The radio is off, disconnected or internet access is unverified. Tap the icon to open Wi-Fi settings. |
-| List icon or Gallery → Summary | Open this note’s summary and action items. |
-| Gallery → Start | Jump back to the upper-left corner of the current note. |
-| Gallery → Find ink | Jump to the last visible pen stroke in the current note, even if it is far from your position. |
-| Gallery → Finger erase | Toggle rub erasing. It is on by default, with a guard during pen hover and for 300 ms after writing. |
-| Trash can | Confirm the named note to move it to Trash. If it was your only note, a new blank one opens. |
-| Gallery → Trash | Tap a thumbnail to restore and open it. Trash retains the original file. |
-| Rectangle, dots, squares | Change the paper without modifying ink. |
-| Plus | Start a new note using the current paper pattern. |
-| Hold title for 0.65 seconds | Export a PNG of the visible area with Android's file picker, when available. |
-| Hold pen for 0.65 seconds | Toggle the Nomad overlay if you see trails or double ink. Android drawing remains available. |
+| Pen | Write with pressure. Hold the pen icon to switch the Nomad overlay on or off. |
+| Eraser | Remove whole pen strokes. Tap the pen to return. |
+| Quick one-finger rub | Reverse direction twice within 650 ms. Undo restores the entire pass. Disable under More. |
+| Double-tap with a finger | Insert a text block. Tap existing text to edit or delete it. |
+| Physical keyboard | Start typing to open a block. Ctrl+Enter saves it. Enter adds a line. |
+| Two fingers | Move vertically at fixed scale. A temporary overview shows your location. |
+| Right rail | Tap above or below the thumb center for half a screen or drag for longer travel. The range follows the lowest active content with half a screen of breathing room. |
+| Bottom-left bubble | See the number of insights. A dark bubble marks new evidence. Tap to read. |
+| Curved arrows | Undo and redo handwriting, erasures and text edits. A new edit replaces the redo branch. |
+| Toolbar title | Tap for the library or hold to export the visible ink as a PNG. |
+| Magnifier in Scrolls | Find recent ink. Repeated taps cycle through older wide scrolls. |
+| Archive box | Archive the current scroll. In the library, open Archive to restore with a tap or hold and confirm permanent deletion. |
+| Wi-Fi warning | Open network settings. |
+| OpenAI mark in Scrolls | Connect or manage a ChatGPT account. Gray indicates no active sign-in. |
 
-## One document per note
+The toolbar keeps its physical height when rotating. Scrolls use a single width and dot pattern. Earlier files keep their ink coordinates.
 
-Punto updates after five seconds without edits while the app is open. The list icon opens the current note's summary and checkable actions. **Update** forces a fresh scan. You can ignore the panel and keep writing.
+## Reading a scroll
 
-- Circle a short phrase or star a key fact to highlight it under the summary. A mark on its own creates no task.
-- Star an unfinished commitment to prioritize it. Completed items move to the bottom. The app matches checkmarks using the task text or the supporting handwritten phrase.
-- **More → Markdown** shows a plain-text snapshot with highlights, checkboxes and a Questions appendix when applicable. Answers appear only in Markdown. Copy it or save a .md file through the Android file picker.
-- **More → History** holds earlier changed snapshots and previously saved results. **More → Pause this note** stops updates until you resume.
-- The model interprets circles and stars visually. Marks remain editable ink. A scan can miss or misread a mark, number or deadline. Check important details against the original.
+Tap the list icon or left bubble. When connected, automatic updates run after five seconds without edits while the app is open. **Update** forces another read. **More** contains per-scroll pause, exports, History and account tools.
+
+- Circle key words. Put a star beside an important fact or task. Tap a highlight, insight, date or task to return to the source region.
+- The model looks for dates, deadlines and times in the writing. Ambiguous dates and relative expressions should stay as written. Nothing creates calendar events.
+- Tap a question card to reveal its answer. Hold a question with a source location to jump back. The transcription and answer are included in Markdown.
+- Check off tasks locally. A refresh matches tasks by text or supporting words. Erasing invalidates the current generated document immediately. Previous History entries and undo records can retain older text.
+- Check recognition, answers, dates and deadlines against the original. The model can get them wrong.
+
+## Files
+
+**More → Save scroll** creates three ordinary files in a folder you select. The editable [ink file](FORMAT.md) references the Markdown filename. The Markdown links to the ink and the portable PDF. Keep them together. **Share PDF** saves the PDF and opens Android sharing. Only the PDF is offered to the chosen app. **Markdown** and **History** can also be copied or saved independently.
+
+PDFs contain the title and active writing on portrait sheets. The editable file includes undo and redo records, including erased material. Permanent deletion in Archive removes the local files and document history. Exported copies remain where you saved them.
 
 ## Data and privacy
 
-When connected, editing a note or requesting its summary can send cropped images of the note's entire active ink to OpenAI, including handwriting off screen. Long notes use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
+When connected, editing a scroll or requesting its summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
 
-Punto uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. It selects an image-capable model offered to the account, preferring [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna). Availability depends on the account. No API key is needed.
+Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. It selects an image-capable model offered to the account, preferring [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). Availability depends on the account. No API key is needed.
 
-Ink, checkmarks and snapshot history stay in private app storage. Earlier versions may retain text after you erase its ink. Signing out preserves local data. The app uses Android Keystore to protect account credentials. Network and Wi-Fi permissions support sign-in, recognition and the offline indicator. There is no microphone, USB sharing service or desktop relay.
+Ink, checkmarks and snapshot history stay in private app storage. Signing out preserves local data. The app uses Android Keystore to protect account credentials. Network and Wi-Fi permissions support sign-in, recognition and the offline indicator. There is no microphone, USB sharing service or desktop relay.
 
 ## Saving and recovery
 
-Autosave queues completed strokes after 220 ms of inactivity and on pause or note change. Sudden shutdown can lose pending edits. If **SAVE !** appears, keep Punto open, check storage and tap the title to retry a failed write. An unreadable note stays protected. A signed update from this original project keeps app storage.
+Autosave queues completed strokes after 220 ms of inactivity and on pause or scroll change. Sudden shutdown can lose pending edits. If **SAVE !** appears, keep Hitch Scroll open, check storage and tap the title to retry a failed write. An unreadable scroll stays protected. A signed update from this original project keeps app storage.
 
 ## Windows
 
-* **Install on Nomad.cmd** checks the APK checksum and device model, then updates and opens Punto. Connect only the Nomad by USB and enable Sideloading in Settings. Use the original project with its signing key for updates.
+* **Install on Nomad.cmd** checks the APK checksum and device model, then updates and opens Hitch Scroll. Connect only the Nomad by USB and enable Sideloading in Settings. Use the original project with its signing key for updates.
 * **Try on Windows.cmd** runs a disposable scratchpad. Drag to write, right-drag to erase, and use the wheel for vertical travel. Its tests use the same Rust input code and Java model. Closing discards the scratchpad.
 
 See [the handoff](HANDOFF.md) for the current milestone and [engineering notes](NOTES.md) for source builds, device tests and limits. The source archive excludes the toolchain and local signing credentials.

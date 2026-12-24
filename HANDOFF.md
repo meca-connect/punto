@@ -1,34 +1,26 @@
-# Punto 0.7.1 handoff
+# Hitch Scroll 0.8.0 handoff
 
 ## Current milestone
 
-A distraction-free handwriting notebook for Supernote Nomad. One screen wide, vertical scroll only. Two fingers move the canvas. Diagonal drags cannot shift it sideways. Writing remains usable offline. The only assistant surface on the canvas is the black list button. It opens the current note's summary and checklist. Keep the canvas free of chat, answer overlays, calculator, tables and sharing controls.
+The Nomad prototype is now Hitch Scroll. Keep the package ID `mx.punto`, the existing local signing key and the original repository URL for updates. No user files or credentials belong in Git.
 
-| Handwritten mark | Intended result |
-| --- | --- |
-| Circle around a phrase | Highlight that phrase under Summary |
-| Star beside an unfinished task | Put it first among open actions |
-| Star beside a fact | Emphasize it without creating a task |
-| Direct question | Show a short answer in Markdown only when supported |
+- Each new scroll gets a title box. Earlier scrolls open with their existing ink intact. A handwritten title needs recognition. A typed title works locally.
+- The dot-grid canvas scrolls vertically. The right thumb follows active content. The bottom-left bubble shows the insight count. See [controls](README.md#controls).
+- Text blocks use the same undo history as strokes. The eraser targets pen strokes. Tap text to edit or delete it. On-screen editing uses a dialog. Physical keyboard events start a new block.
+- The Markdown tab combines current documents from active scrolls. Each scroll retains its own question cards, dates, summary, insights, actions and history. An erasure clears the current generated document until a fresh read. Older snapshots can still contain removed material.
+- Recognition uses the account's visible image models, preferring Astra with low effort, then Luna or a compatible fallback. The queue skips unchanged revisions and batches up to eight occupied regions per request, plus a title crop where applicable.
+- [Version 3](FORMAT.md) writes a relative Markdown reference alongside the ink. Earlier formats upgrade on save. Old releases cannot read version 3. Keep all three files together after a folder export.
 
-Check off a task to move it below open actions. Tap its text or a highlight to revisit the source region. More opens Markdown or History for viewing, copying or saving. Existing question history and saved results from earlier versions stay local.
+## Verification
 
-## Last verified
+The offline suite covers the native filter, linked and legacy storage, text replacements, navigation, erase and history. The packaged ARM comparison uses 1,200 inputs per ABI. The isolated Nomad test uses synthetic gestures, mock model responses and private disposable files. It exercises keyboard input, a sparse PDF opened by Android's renderer, rotation, Markdown, archive, dates, question cards and a 10,000-stroke fixture.
 
-- The signed 0.7.1 APK, version code 15, installed in place on a Supernote Nomad. The installed SHA-256 matched the local artifact. The app launched and the firmware accepted the pen overlay requests.
-- Legacy wide notes retain their stroke coordinates. Repeated Find ink jumps across occupied strips. The desktop checks passed for input filtering, vector erasing, undo and redo, scrolling, save and restore, corruption handling, crop coverage and update deadlines. Both packaged ARM libraries matched the host filter on 1,200 samples each.
-- All four isolated device stages passed. They covered horizontal swipe rejection, diagonal drags with a fixed horizontal origin, pen gestures, deletion and restoration, a dense 10,000-stroke fixture, two separate notes, cropped off-screen ink, offline handling, automatic scheduling, marked items, priority, Markdown-only answers, archive behavior and checkbox persistence.
-- Device tests used synthetic ink and simulated recognition replies. They do not establish handwriting accuracy, account-specific model availability or actual response time. The five-second pause precedes network processing.
+The mic probe received silence at both 16 and 48 kHz. The production app has no microphone permission. No microphone samples are saved. See [Nomad hardware review](https://ewritable.net/brands/ratta-supernote/tablets/supernote-a6-x2-nomad/).
 
-## Next field test
+## TODO
 
-1. In a disposable note, write “Enviar el presupuesto el viernes” and star it. Add an ordinary task, circle a short fact, and write a direct question. Wait for an update or open the list.
-2. Check that the summary follows the handwritten language, the starred task sorts first, the circled fact appears once, and the question is answered only under More → Markdown.
-3. Check off a task, edit another line, then verify the checkmark survives. Look for the previous document under More → History.
-4. Try a second note, reconnect after offline writing, and erase a star. Verify that the two documents stay separate and the next successful scan reflects the change.
+- Decide how a future brain receives a scroll. Options include a shared cloud folder or a HitchNote importer. Neither is implemented. Define ownership, conflict handling, versioning, access and deletion before introducing sync.
+- Field-test handwriting recognition with intentionally shareable English and Spanish examples, including explicit titles, circled words, stars, questions and ambiguous dates. A mock cannot verify model accuracy or plan usage.
+- Check the Android folder picker and sharing destinations with a disposable scroll. Test a real Bluetooth keyboard and the pen overlay in both orientations. Measure visible e-ink latency separately from CPU timings.
 
-Record missed marks, incorrect task matches and elapsed time without including personal handwriting or credentials. If recognition is unreliable, inspect the image crop and prompt in ActionPages before adding controls.
-
-## Continuing development
-
-Start with [the engineering notes](NOTES.md) and [stroke format](FORMAT.md). Review the working tree and release tags before editing. Keep the package name and signing identity stable. The repository contains source only. Store private keys, device files, account data and signed build outputs outside Git. See [the user guide](README.md) for data sharing and recovery limits.
+See [engineering notes](NOTES.md#building-and-testing-a-release) for the build, test, signing and update sequence.

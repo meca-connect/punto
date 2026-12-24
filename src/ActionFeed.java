@@ -55,9 +55,58 @@ class ActionFeed {
         }
         return documents.get(id);
     }
+    String title(int id){
+        String local=prefs.getString("typedTitle."+id,"");
+        return local.isEmpty()?prefs.getString("title."+id,""):local;
+    }
+    int insightCount(int id){
+        JSONArray a=document(id).optJSONArray("insights");
+        return a==null?0:a.length();
+    }
+    boolean unread(int id){return prefs.getBoolean("unread."+id,false);}
+    void seen(int id){
+        if(!unread(id))return;
+        prefs.edit().putBoolean("unread."+id,false).apply();
+        if(id==sheet.current)sheet.details();
+    }
+    static String fingerprint(String text){
+        try{
+            byte[] b=java.security.MessageDigest.getInstance("SHA-256").digest(
+                ActionPages.norm(text).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return android.util.Base64.encodeToString(b,android.util.Base64.NO_WRAP);
+        }catch(java.security.NoSuchAlgorithmException unavailable){throw new AssertionError(unavailable);}
+    }
+    static Set<String> keys(JSONObject doc){
+        Set<String> result=new HashSet<>();
+        JSONArray list=doc.optJSONArray("insights");
+        if(list!=null)for(int i=0;i<list.length();i++){
+            JSONObject entry=list.optJSONObject(i);
+            if(entry!=null)result.add(fingerprint(entry.optString("evidence",entry.optString("text"))));
+        }
+        return result;
+    }
+    String typed(int id){return prefs.getString("typed."+id,"");}
+    void typed(int id,Ink.Page page){
+        if(sheet.readError)return;
+        String value=Typing.markdown(page);
+        if(value.equals(typed(id)))return;
+        String title="";
+        for(String line:value.split("\n")){
+            String explicit=ActionPages.explicitTitle(line);
+            if(!explicit.isEmpty())title=explicit;
+        }
+        String prior=prefs.getString("typedTitle."+id,"");
+        if(!title.isEmpty()&&!title.equals(prior))sheet.prefs.edit().remove("name."+id).apply();
+        prefs.edit().putString("typed."+id,value).putString("typedTitle."+id,title).apply();
+        if(!prior.equals(title)&&id==sheet.current)sheet.details();
+        sync(id);
+    }
+    void sync(int id){
+        if(!sheet.trashed(id)&&!(sheet.current==id&&sheet.readError))sheet.disk.markdown(id,ScrollFiles.link(markdown(id),sheet.disk.path(id).getName()));
+    }
     void save(int id,JSONObject doc){
         documents.put(id,doc);
-        prefs.edit().putString("result."+id,doc.toString()).apply();
+        prefs.edit().putString("result."+id,doc.toString()).apply();sync(id);
     }
     JSONArray history(int id){
         try{
@@ -92,12 +141,28 @@ class ActionFeed {
             check(!errors.containsKey(id),"History unavailable.");
             edit.putString("history."+id,legacy.toString());
         }
-        edit.putString("result."+id,doc.toString()).apply();
-        documents.put(id,doc);
+        Set<String> fresh=keys(doc),prior=keys(previous);
+        prior.addAll(prefs.getStringSet("seenBefore."+id,Collections.emptySet()));
+        Set<String> checks=prefs.getStringSet("checks."+id,Collections.emptySet());
+        JSONArray tasks=doc.optJSONArray("tasks");
+        if(!checks.isEmpty()&&tasks!=null)for(int i=0;i<tasks.length();i++){
+            JSONObject t=tasks.getJSONObject(i);
+            if(checks.contains(fingerprint(t.optString("evidence"))))t.put("done",true);
+        }
+        edit.remove("checks."+id).remove("seenBefore."+id);
+        boolean notify=!fresh.isEmpty()&&(unread(id)||!prior.containsAll(fresh));
+        if(doc.optBoolean("explicitTitle")&&!doc.optString("title").equals(prefs.getString("written."+id,""))){
+            sheet.prefs.edit().remove("name."+id).apply();
+            edit.putString("written."+id,doc.optString("title"));
+        }else if(!doc.optBoolean("explicitTitle"))edit.remove("written."+id);
+        edit.putString("title."+id,doc.optString("title")).putBoolean("unread."+id,notify)
+            .putString("result."+id,doc.toString()).apply();
+        documents.put(id,doc);sync(id);
+        if(id==sheet.current)sheet.details();
     }
     boolean hasContent(JSONObject doc){
         if(!doc.optString("summary").isEmpty())return true;
-        for(String field:new String[]{"tasks","questions","insights","highlights"}){
+        for(String field:new String[]{"tasks","questions","insights","highlights","dates"}){
             JSONArray a=doc.optJSONArray(field);if(a!=null&&a.length()>0)return true;
         }
         return false;
@@ -165,6 +230,35 @@ class ActionFeed {
         pending.remove(id);repeat.remove(id);errors.remove(id);
         if(processing==id&&transport!=null)transport.close();
     }
+    // Erasure invalidates the current derived document even while paused or offline.
+    // A discarded result must never be appended to the archive by the next refresh.
+    void erased(int id,Ink.Page page){
+        removed(id);
+        JSONObject old=document(id);
+        boolean empty=!Double.isFinite(page.inkBottom());
+        if(empty)prefs.edit().remove("checks."+id).remove("seenBefore."+id).remove("written."+id).apply();
+        if(!old.has("updated")&&!hasContent(old)&&!prefs.contains("title."+id))return;
+        if(!empty){
+            Set<String> checked=new HashSet<>();
+            JSONArray items=old.optJSONArray("tasks");
+            if(items!=null)for(int i=0;i<items.length();i++){
+                JSONObject t=items.optJSONObject(i);
+                if(t!=null&&t.optBoolean("done"))checked.add(fingerprint(t.optString("evidence")));
+            }
+            prefs.edit().putStringSet("checks."+id,checked).putStringSet("seenBefore."+id,keys(old)).apply();
+        }
+        documents.remove(id);
+        prefs.edit().remove("result."+id).remove("title."+id).remove("unread."+id).apply();
+        sync(id);sheet.details();notifyView();
+    }
+    void purge(int id){
+        unsubscribe(id);documents.remove(id);
+        SharedPreferences.Editor edit=prefs.edit();
+        for(int i=0;i<prefs.getInt("count."+id,0);i++)edit.remove("snapshot."+id+"."+i);
+        for(String field:new String[]{"checks","seenBefore","typedTitle","typed","count","title","written","unread","paused","result","history","kept","table","hide"})
+            edit.remove(field+"."+id);
+        edit.apply();
+    }
     void unsubscribe(int id){
         removed(id);
         prefs.edit().remove("track."+id).remove("include."+id).remove("fast."+id).remove("live."+id).remove("account."+id).apply();
@@ -213,12 +307,12 @@ class ActionFeed {
                 String revision=ActionPages.revision(p)+".summary";
                 JSONObject last=new JSONObject(prefs.getString("result."+id,"{}"));
                 if(force||!revision.equals(last.optString("revision"))){
-                    ActionPages scan=new ActionPages(p);
+                    ActionPages scan=new ActionPages(p,sheet.prefs.getBoolean("box."+id,false));
                     JSONObject doc=ActionPages.blank();
                     if(!scan.areas.isEmpty()){
                         PlanVault vault=new PlanVault(owner);
                         check(client.equals(vault.selected)&&PlanLogin.signedIn(vault.current()),
-                            "Reconnect the original account for this note.");
+                            "Reconnect the original account for this scroll.");
                         PlanLogin login=new PlanLogin(vault,h);
                         for(int i=0;i<scan.areas.size();i+=8){
                             check(!h.closed && !superseded && enabled(id),"Update stopped.");
@@ -281,6 +375,17 @@ class ActionFeed {
             JSONObject mark=marks.optJSONObject(i);
             out.append("\n> **").append(mark.optBoolean("starred")?"★ ":"○ ").append(mark.optString("text")).append("**\n");
         }
+        JSONArray insights=doc.optJSONArray("insights");
+        if(insights!=null&&insights.length()>0){
+            out.append("\n## Insights\n\n");
+            for(int i=0;i<insights.length();i++)
+                out.append("- ").append(insights.optJSONObject(i).optString("text")).append('\n');
+        }
+        JSONArray dates=doc.optJSONArray("dates");
+        if(dates!=null&&dates.length()>0){
+            out.append("\n## Dates\n\n");
+            for(int i=0;i<dates.length();i++)out.append("- ").append(dates.optJSONObject(i).optString("text")).append('\n');
+        }
         out.append("\n## Action items\n\n");
         JSONArray items=ActionPages.prioritized(doc.optJSONArray("tasks"));
         if(items!=null)for(int i=0;i<items.length();i++){
@@ -299,6 +404,7 @@ class ActionFeed {
     }
     String markdown(int id){
         if(sheet.trashed(id))return "";
-        return "# "+sheet.nameOf(id)+"\n\n"+body(document(id));
+        String text=typed(id);
+        return "# "+sheet.nameOf(id)+"\n\n"+text+(hasContent(document(id))||text.isEmpty()?body(document(id)):"");
     }
 }

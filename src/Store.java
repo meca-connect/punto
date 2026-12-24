@@ -14,11 +14,25 @@ final class Store {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ConcurrentHashMap<Integer,Ink.Snapshot> pending=new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer,String> text=new ConcurrentHashMap<>();
     private final AtomicBoolean busy=new AtomicBoolean();
     private final Runnable onStatus;
     volatile boolean error;
     Store(File root,Runnable onStatus){ this.root=root; this.onStatus=onStatus; }
     File path(int i){return new File(root,"sheet-"+i+".pun");}
+    File markdownPath(int i){return new File(root,"sheet-"+i+".md");}
+    void markdown(int id,String value){
+        text.put(id,value);kick();
+    }
+    void purge(int id,Runnable done){
+        io.execute(()->{
+            pending.remove(id);text.remove(id);
+            new AtomicFile(path(id)).delete();
+            new AtomicFile(markdownPath(id)).delete();
+            if(path(id).exists()||markdownPath(id).exists()){error=true;main.post(onStatus);}
+            else main.post(done);
+        });
+    }
     int total(){
         int i=1;
         String[] list=root.list();
@@ -34,7 +48,7 @@ final class Store {
         if(s!=null) {
             Ink.Page p=new Ink.Page(); p.grid=s.grid; p.cursor=s.cursor;
             java.util.Collections.addAll(p.strokes,s.strokes);
-            p.rebuild();
+            p.markdownRef=markdownPath(num).getName();p.rebuild();
             return p;
         }
         File dest=path(num);
@@ -56,7 +70,7 @@ final class Store {
                     FileOutputStream f=null;
                     try {
                         f=a.startWrite();
-                        snap.write(f);
+                        snap.write(f,markdownPath(id).getName());
                         f.getFD().sync();
                         a.finishWrite(f);
                         pending.remove(id,snap);
@@ -67,11 +81,23 @@ final class Store {
                     }
                 }
             } finally {
-                boolean changed=error!=failed;
+                boolean wasError=error;
+                while(!failed&&!text.isEmpty()){
+                    Integer id=text.keys().nextElement();
+                    String value=text.get(id);
+                    AtomicFile a=new AtomicFile(markdownPath(id));
+                    FileOutputStream f=null;
+                    try{
+                        f=a.startWrite();f.write(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        a.finishWrite(f);text.remove(id,value);
+                    }catch(IOException|RuntimeException e){
+                        a.failWrite(f);failed=true;Log.e("Punto","Markdown save failed",e);
+                    }
+                }
                 error=failed;
                 busy.set(false);
-                if(changed) main.post(onStatus);
-                if(!failed && !pending.isEmpty()) main.post(this::kick);
+                if(wasError!=failed) main.post(onStatus);
+                if(!failed && (!pending.isEmpty()||!text.isEmpty())) main.post(this::kick);
             }
         });
     }

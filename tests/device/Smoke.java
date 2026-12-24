@@ -45,6 +45,29 @@ final class Smoke {
         }
         return null;
     }
+    boolean typingTested;
+    void testTyping(){
+        event(ACTION_DOWN,1,216,486);event(ACTION_UP,1,216,486);
+        event(ACTION_DOWN,1,216,486);event(ACTION_UP,1,216,486);
+        check(s.typing.editor!=null,"double tap text");
+        s.typing.field.setText("Title: Árbol de ideas");
+        s.typing.editor.getButton(-1).performClick();
+        s.postDelayed(()->{
+            check(s.nameOf(1).equals("Árbol de ideas")&&s.feed().markdown(1).contains("Árbol de ideas")&&s.page.cursor==1,"typed Markdown");
+            event(ACTION_DOWN,1,236,500);event(ACTION_UP,1,236,500);
+            check(s.typing.editor!=null,"tap text");
+            s.typing.field.setText("New text");s.typing.editor.getButton(-1).performClick();
+            s.postDelayed(()->{
+                check(s.page.cursor==2&&!s.page.shown(0),"replace text");
+                s.toolTap(Paper.UNDO,false);check(s.feed().markdown(1).contains("Árbol"),"undo typing");
+                s.toolTap(Paper.UNDO,false);check(!s.feed().markdown(1).contains("Árbol"),"remove typing");
+                check(s.typing.key(new android.view.KeyEvent(0,android.view.KeyEvent.KEYCODE_G))&&
+                      s.typing.field.getText().toString().equals("g"),"keyboard first letter");
+                s.typing.editor.dismiss();typingTested=true;
+                s.postDelayed(()->run(1),240);
+            },240);
+        },240);
+    }
     void run(int phase){
         try{
             check(s.getContext().getPackageName().startsWith("mx.punto.probe"),"wrong package");
@@ -52,6 +75,19 @@ final class Smoke {
             if(phase==4){new PanelSmoke(s).start();return;}
             if(phase==1){
                 check(s.camera.left==0 && s.camera.top==0,"new note origin");
+                check(s.page.limit(1748)==0&&s.titleBox.enabled,"blank pinned");
+                Ink.Page title=new Ink.Page();
+                Ink word=new Ink(false);word.input(130,145,.5f,true);title.commit(word);
+                check(new ActionPages(title,true).titleInk&&!new ActionPages(title,false).titleInk,"title box crop");
+                if(!typingTested){testTyping();return;}
+                Ink deep=new Ink(false);deep.input(300,1940,.5f,true);
+                s.page.commit(deep);s.changed();s.redraw();
+                float h=s.art.visibleHeight;
+                s.margins.layout(s.page,s.camera,h);
+                check(!s.margins.begin(48,h/2,h)&&s.margins.begin(48,h-76,h)&&s.margins.bubble(),"bottom left only");
+                s.margins.cancel();
+                event(ACTION_DOWN,1,1382,h-48);event(ACTION_UP,1,1382,h-48);
+                check(s.camera.top==h/2,"half screen rail");s.goToStart();
                 s.overview.begin(s.page,s.camera,1748,false);
                 check(s.overview.x(0)==Overview.PAD && s.overview.y(0)==Overview.PAD &&
                     s.page.endX==0 && s.overview.x(Paper.W)<=Overview.WIDTH-Overview.PAD+1,"vertical map frame");
@@ -78,13 +114,13 @@ final class Smoke {
                 event(ACTION_MOVE,2,150,200);
                 check(s.ink.getPixel((int)(110*s.scale),(int)(200*s.scale))!=0,"live ink");
                 event(ACTION_UP,2,230,200);
-                rub(true);check(s.page.shown(0),"post pen guard");
+                rub(true);check(s.page.shown(1),"post pen guard");
                 event(ACTION_HOVER_ENTER,2,100,100);time+=500;
-                rub(true);check(s.page.shown(0),"hover guard");
+                rub(true);check(s.page.shown(1),"hover guard");
                 event(ACTION_HOVER_EXIT,2,100,100);time+=500;
-                rub(false);check(!s.page.shown(0),"rub");
+                rub(false);check(!s.page.shown(1),"rub");
                 event(ACTION_POINTER_DOWN|256,1,180,200,400,200);
-                check(s.page.shown(0),"second finger rollback");
+                check(s.page.shown(1),"second finger rollback");
                 event(ACTION_MOVE,1,185,100,405,100);
                 check(s.moving && s.overview.y(s.preview.top)>s.overview.y(s.camera.top),"locator travel");
                 Bitmap screen=Bitmap.createBitmap(s.getWidth(),s.getHeight(),Bitmap.Config.ARGB_8888);
@@ -101,11 +137,11 @@ final class Smoke {
                 check(s.camera.left==-420 && s.camera.top==1000 && s.camera.zoom==1,"pan");
                 s.camera.top-=100;
                 for(int i=0;i<20;i++){
-                    rub(true);check(!s.page.shown(0) && s.page.cursor==2,"erase group");
-                    s.toolTap(Paper.UNDO,false);check(s.page.shown(0),"undo rub");
+                    rub(true);check(!s.page.shown(1) && s.page.cursor==3,"erase group");
+                    s.toolTap(Paper.UNDO,false);check(s.page.shown(1),"undo rub");
                 }
                 s.prefs.edit().putBoolean("fingerErase",false).apply();
-                rub(true);check(s.page.shown(0),"erase disabled");
+                rub(true);check(s.page.shown(1),"erase disabled");
                 event(ACTION_DOWN,2,60,500);event(ACTION_UP,2,250,500);
                 s.moveToTrash(1);
                 check(s.current==2 && s.trashed(1) && s.camera.top==0,"delete last note");
@@ -121,7 +157,7 @@ final class Smoke {
                 list.performItemClick(null,0,1);
             }
             if(phase!=1){
-                check(s.current==1 && !s.trashed(1) && s.page.cursor==2 && s.page.shown(0),"restore");
+                check(s.current==1 && !s.trashed(1) && s.page.cursor==3 && s.page.shown(1),"restore");
                 check(s.camera.left==-420 && s.camera.top==900,"saved viewport");
                 check(!s.prefs.getBoolean("fingerErase",true),"preference");
             }

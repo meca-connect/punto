@@ -1,4 +1,4 @@
-# Punto · implementation and review
+# Hitch Scroll · implementation and review
 
 ## Build
 
@@ -17,13 +17,13 @@ The driver builds one position-independent Rust object per ABI with rustc, then 
 
 ## Checks
 
-- `python build.py --test` runs the desktop JNI and Java2D checks without producing an APK. The pressure filter, dot taps, stationary noise, exact endpoint, eraser transparency, three backgrounds, history branching, note codec, individual byte corruption, truncation, 100,000 samples, and interactive desktop events are covered.
+- `python build.py --test` runs the desktop JNI and Java2D checks without producing an APK. The pressure filter, dot taps, stationary noise, exact endpoint, eraser transparency, legacy paper codes, history branching, note codec, individual byte corruption, truncation, 100,000 samples, and interactive desktop events are covered.
 - `python tests/arm.py` runs 1,200 deterministic sample calls per ARM ABI from the signed APK in an instruction emulator and compares against the host library. Install unicorn 2.1.4 and pyelftools 0.33 if working outside this project. This checks native calculations and argument passing. It does not boot Android.
 - dist/Punto-preview.png is a desktop rendering of the initial note. Android font metrics and panel shades may differ.
 
 ## Review map
 
-New canvases start at (0, 0) and stay one screen wide. The writing area grows down to the coordinate limit. Older stroke frames remain intact, including redo history. Find ink jumps to the final visible stroke. Repeated use cycles through occupied strips on legacy notes. The note format stays unchanged.
+New canvases start at (0, 0) and stay one screen wide. The writing area grows down to the coordinate limit. Older stroke frames remain intact, including redo history. Find ink jumps to the final visible stroke. Repeated use cycles through occupied strips on legacy notes. The writer uses version 3 for linked Markdown and text.
 
 - src/ink.rs filters pressure and small movements without waiting for future samples. It encodes the final point with a local coordinate frame. See [FORMAT.md](FORMAT.md).
 - src/Notebook.java handles stylus, hover, finger contact and lifecycle. Android receives a damage region after each batch of historical samples. src/AndroidPaper.java batches path segments on replay. The current manifest selects software rendering. src/InkTiles.java can limit bitmap uploads to changed tiles on hardware canvases.
@@ -34,12 +34,12 @@ New canvases start at (0, 0) and stay one screen wide. The writing area grows do
 
 ## Per-note summaries
 
-- SummaryPanel shows only a summary, marked text and checkable actions. The list icon opens it in one tap. More contains Markdown, history, account, usage, pause and Wi-Fi controls.
+- SummaryPanel shows a summary, highlights, insights, dates, actions and expandable question cards. The list icon opens it in one tap. More contains Markdown, history, account, usage, pause and Wi-Fi controls.
 - PlanLogin handles [ChatGPT sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), the browser callback, identity validation and the account-specific model catalog. PlanVault encrypts account records with Android Keystore. PlanHttp accepts only the OpenAI HTTPS endpoints, requires the completion event and bounds response size.
 - ActionFeed tracks a note on first edit or when you request its first summary. A paused note is excluded. A note stays tied to its original registration. UpdateQueue tracks a five-second idle deadline per note. The worker reads a saved snapshot, skips unchanged ink and rejects outdated responses after a new edit. A manual Update forces a fresh scan. Unchanged notes can be checked locally again after resume.
 - InkRegions covers occupied logical regions of 1404 × 1748 with overlap. ActionPages crops margins and renders active pen strokes onto white PNGs at native resolution. A request contains at most eight regions of one note. Long notes can have one summary paragraph per batch. Source links lead to a region. Location accuracy is limited by its size.
-- The image model interprets marks. ActionPages validates region references, deduplicates matching items, and prioritizes starred open tasks ahead of ordinary and completed tasks. Questions and answers appear only in Markdown. JSON from the model is data and cannot trigger an action.
-- The previous document is archived when a changed result replaces it. Checkboxes persist immediately and are carried forward by text or evidence matches. History, kept results and checkmarks are local. A paused or failed update preserves the previous result. Older notes and saved answers remain accessible. App-private preference storage can grow with history.
+- The image model interprets marks. ActionPages validates region references, deduplicates matching items, and prioritizes starred open tasks ahead of ordinary and completed tasks. Question cards and Markdown share the same transcription and answer. JSON from the model is data and cannot trigger an action.
+- The previous document is archived when a changed result replaces it. Checkboxes persist immediately and are carried forward by text or evidence matches. History, kept results and checkmarks are local. Erasure invalidates the current result even when paused. Other failed updates keep it. Older notes and saved answers remain accessible. App-private preference storage can grow with history.
 
 ## Building and testing a release
 
@@ -50,3 +50,9 @@ New canvases start at (0, 0) and stay one screen wide. The writing area grows do
 5. Run `python install.py` to install the signed update over an existing installation or start a new one. The app package is mx.punto. Keep the original key. Never uninstall a user's notebook to resolve a signing mismatch.
 
 See [the current handoff](HANDOFF.md) for the verification record, limits and next field test.
+
+## Resources and compatibility
+
+The OpenAI mark comes from [Simple Icons 13.0.0](https://github.com/simple-icons/simple-icons/blob/13.0.0/icons/openai.svg) and identifies the account control. The mark belongs to OpenAI. See [brand guidelines](https://openai.com/brand/). Hitch Scroll is an independent project.
+
+The Android package, native library name, Git remote and build artifact filenames retain Punto for compatibility. The launcher label is Hitch Scroll. A release APK has three network permissions. A separate optional diagnostic in tests/mic.py creates a disposable microphone-only package and reports aggregate levels. It has no network access and stores no samples.

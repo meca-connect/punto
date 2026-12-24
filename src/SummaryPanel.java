@@ -20,7 +20,9 @@ final class SummaryPanel extends Dialog {
     final Notebook.Sheet sheet;
     final PlanHttp http;
     PlanLogin login;
-    TextView status,updateButton,more;
+    TextView status,updateButton,more,title;
+    boolean showAccount;
+    final HashSet<String> expanded=new HashSet<>();
     LinearLayout thread;
     ScrollView scroll;
     boolean busy,failed;
@@ -30,7 +32,7 @@ final class SummaryPanel extends Dialog {
         super(a,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         sheet=s;owner=a;http=h;
     }
-    int px(int n){return Math.round(sheet.scale*n);}
+    int px(int n){return Math.round(sheet.barScale*n);}
     TextView label(String value,int size,boolean bold){
         TextView v=new TextView(getContext());
         v.setText(value);v.setTextColor(Color.BLACK);
@@ -64,11 +66,11 @@ final class SummaryPanel extends Dialog {
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);root.setPadding(px(52),px(28),px(52),px(24));
         LinearLayout top=row(root,112);
-        TextView title=label(sheet.nameOf(id),49,true);
+        button(top,"←",1,false,v->dismiss()).setContentDescription("Back");
+        title=label(sheet.nameOf(id),44,true);title.setPadding(px(24),0,0,0);
         title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(title,new LinearLayout.LayoutParams(0,-1,6));
         more=button(top,"More",2,false,v->options());
-        button(top,"Done",2,true,v->dismiss());
         View rule=new View(getContext());rule.setBackgroundColor(Color.BLACK);root.addView(rule,-1,px(3));
         scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
         thread.setOrientation(LinearLayout.VERTICAL);scroll.addView(thread);
@@ -103,8 +105,9 @@ final class SummaryPanel extends Dialog {
     void options(){
         boolean active=feed.enabled(id);
         new AlertDialog.Builder(getContext())
-            .setItems(new String[]{"Markdown","History",active?"Pause this note":"Resume this note",
-                "ChatGPT account","Plan usage","Wi-Fi"},(d,i)->{
+            .setItems(new String[]{"Markdown","History",active?"Pause this scroll":"Resume this scroll",
+                "ChatGPT account","Plan usage","Wi-Fi","Save scroll","Share PDF",
+                sheet.prefs.getBoolean("fingerErase",true)?"Disable finger erase":"Enable finger erase"},(d,i)->{
                 switch(i){
                     case 0: archive(false);break;
                     case 1: archive(true);break;
@@ -112,6 +115,9 @@ final class SummaryPanel extends Dialog {
                     case 3: accounts();break;
                     case 4: browser("https://chatgpt.com/settings/usage");break;
                     case 5: owner.wifi.settings();break;
+                    case 6: owner.saveScroll(false);break;
+                    case 7: owner.saveScroll(true);break;
+                    case 8: sheet.prefs.edit().putBoolean("fingerErase",!sheet.prefs.getBoolean("fingerErase",true)).apply();break;
                 }
             }).show();
     }
@@ -146,10 +152,11 @@ final class SummaryPanel extends Dialog {
     }
     TextView block(String text,int size,boolean bold){
         TextView v=label(text,size,bold);
+        v.setTypeface(Typeface.MONOSPACE,bold?Typeface.BOLD:Typeface.NORMAL);
         v.setPadding(px(10),px(bold?32:12),px(12),px(10));
         thread.addView(v,-1,-2);return v;
     }
-    void section(String heading){block(heading,42,true);}
+    void section(String heading){block("## "+heading,38,true);}
     void render(boolean top){
         int y=top?0:scroll.getScrollY();
         thread.removeAllViews();
@@ -159,6 +166,8 @@ final class SummaryPanel extends Dialog {
         updateButton.setText(login!=null&&!PlanLogin.signedIn(login.vault.current())?"Connect":
             !feed.enabled(id)?"Resume":reading?"Updating…":"Update");
         updateButton.setEnabled(!busy&&!reading&&!sheet.readError);
+        title.setText(sheet.nameOf(id));
+        if(!showAccount)feed.seen(id);
         section("Summary");
         String summary=feed.summary(doc);
         if(summary.isEmpty())summary=reading?"Reading handwriting…":!feed.enabled(id)?"Paused":
@@ -170,6 +179,22 @@ final class SummaryPanel extends Dialog {
             TextView v=block((mark.optBoolean("starred")?"★   ":"○   ")+mark.optString("text"),35,true);
             v.setPadding(px(18),px(17),px(18),px(17));v.setMinHeight(px(86));
             v.setBackgroundColor(0xffeeeeee);v.setOnClickListener(view->visit(mark));
+        }
+        JSONArray insights=doc.optJSONArray("insights");
+        if(insights!=null&&insights.length()>0){
+            section("Insights");
+            for(int i=0;i<insights.length();i++){
+                JSONObject insight=insights.optJSONObject(i);
+                block("- "+insight.optString("text"),34,false).setOnClickListener(v->visit(insight));
+            }
+        }
+        JSONArray dates=doc.optJSONArray("dates");
+        if(dates!=null&&dates.length()>0){
+            section("Dates");
+            for(int i=0;i<dates.length();i++){
+                JSONObject date=dates.optJSONObject(i);
+                block("- "+date.optString("text"),34,false).setOnClickListener(v->visit(date));
+            }
         }
         JSONArray items=ActionPages.prioritized(doc.optJSONArray("tasks"));
         section("Action items");
@@ -192,9 +217,35 @@ final class SummaryPanel extends Dialog {
             body.setOnClickListener(v->visit(t));
             item.addView(body,new LinearLayout.LayoutParams(0,-2,1));thread.addView(item,-1,-2);
         }
+        JSONArray questions=doc.optJSONArray("questions");
+        if(questions!=null&&questions.length()>0){
+            section("Questions");
+            for(int i=0;i<questions.length();i++)card(questions.optJSONObject(i));
+        }
         scroll.post(()->scroll.scrollTo(0,y));
     }
 
+    void card(JSONObject q){
+        if(q==null)return;
+        String text=q.optString("q"),reply=q.optString("answer");
+        LinearLayout card=new LinearLayout(getContext());card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(px(26),px(12),px(26),px(12));
+        GradientDrawable frame=new GradientDrawable();frame.setColor(Color.WHITE);frame.setStroke(px(2),0xff888888);
+        card.setBackground(frame);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,px(12),0,px(12));
+        thread.addView(card,lp);
+        TextView prompt=label("",35,true);prompt.setMinHeight(px(80));card.addView(prompt,-1,-2);
+        TextView answer=label(reply.isEmpty()?"No reliable answer.":reply,33,false);
+        answer.setPadding(px(48),0,0,px(20));answer.setTextIsSelectable(true);card.addView(answer,-1,-2);
+        Runnable refresh=()->{
+            boolean open=expanded.contains(text);
+            prompt.setText((open?"−  ":"+  ")+text);
+            answer.setVisibility(open?View.VISIBLE:View.GONE);
+        };
+        prompt.setOnClickListener(v->{if(!expanded.add(text))expanded.remove(text);refresh.run();});
+        if(q.has("x"))prompt.setOnLongClickListener(v->{visit(q);return true;});
+        refresh.run();
+    }
     private void work(String message,Callable<String> job){
         if(busy||disposed)return;
         busy=true;status.setText(message);updateButton.setEnabled(false);
@@ -210,9 +261,10 @@ final class SummaryPanel extends Dialog {
             owner.runOnUiThread(()->{
                 if(disposed)return;
                 failed=unsuccessful;busy=false;
-                if(!failed&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
+                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
                 render(false);
                 if(!text.isEmpty())status.setText(text);
+                if(showAccount&&!failed){showAccount=false;accounts();}
             });
         });
     }
@@ -244,11 +296,11 @@ final class SummaryPanel extends Dialog {
     void signIn(String prior){
         if(!online())return;
         new AlertDialog.Builder(getContext()).setTitle("Automatic summaries")
-            .setMessage("Connecting sends images of each note you edit or request a summary for to OpenAI on your ChatGPT plan. This includes off-screen handwriting. Updates run after five seconds of inactivity while Punto is open. Use More to pause a note.")
+            .setMessage("Connecting sends images of each scroll you edit or request a summary for to OpenAI on your ChatGPT plan. This includes typed text and off-screen handwriting. Updates run after five seconds of inactivity while Hitch Scroll is open. Use More to pause a scroll.")
             .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->authorize(prior)).show();
     }
     void authorize(String prior){
-        work("Finish signing in in your browser, then return to Punto.",()->{
+        work("Finish signing in in your browser, then return to Hitch Scroll.",()->{
             login.login(prior,u->owner.runOnUiThread(()->{
                 if(disposed)return;
                 try{owner.startActivity(new Intent(Intent.ACTION_VIEW,u));}

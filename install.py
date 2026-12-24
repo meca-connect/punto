@@ -24,4 +24,4 @@ if not re.search(r'nomad|a6[\s_-]*x2',model,re.I):
     raise SystemExit("Could not identify a Nomad. No install attempted. Check the model above.")
 subprocess.run([adb,'-s',serial,'install','-r',apk],check=True)
 subprocess.run([adb,'-s',serial,'shell','am','start','-n','mx.punto/.Notebook'],check=True)
-print("Punto installed. You can switch Sideloading off again.")
+print("Hitch Scroll installed. You can switch Sideloading off again.")

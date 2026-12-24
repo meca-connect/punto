@@ -59,6 +59,7 @@ class InkRegions {
         for(int i=0;i<p.cursor;i++){
             Ink s=p.strokes.get(i);if(!p.shown(i))continue;
             bytes.writeDouble(s.originX);bytes.writeDouble(s.originY);bytes.writeFloat(s.scale);
+            if(s.text!=null){bytes.writeInt(Integer.MIN_VALUE);bytes.writeUTF(s.text);}
             bytes.writeInt(s.cut?-s.size:s.size);
             for(int j=0;j<s.size;j++)bytes.writeLong(s.at(j));
         }

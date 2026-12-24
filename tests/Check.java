@@ -84,6 +84,16 @@ final class Check extends Paper {
         }
         p.undo();
         byte[] serialized=bytes(p);
+        ByteArrayOutputStream linked=new ByteArrayOutputStream();
+        p.freeze().write(linked,"Viaje a México.md");
+        Ink.Page typed=new Ink.Page();typed.commit(Ink.typed("Hola",105,300,760,62,-1));
+        typed.commit(Ink.typed("Hola, José",105,300,760,62,0));
+        ByteArrayOutputStream binary=new ByteArrayOutputStream();typed.freeze().write(binary,"Scroll.md");
+        typed=load(binary.toByteArray());assert !typed.shown(0)&&typed.strokes.get(1).text.equals("Hola, José");
+        typed.undo();assert typed.shown(0);typed.redo();assert !typed.shown(0);
+        assert load(linked.toByteArray()).markdownRef.equals("Viaje a México.md");
+        try{p.freeze().write(linked,"../file.md");throw new AssertionError();}
+        catch(IOException expected){}
         Ink.Page back=load(serialized);
         assert back.grid==2 && back.cursor==1 && back.redo().cut;
         back.undo(); back.commit(a);assert back.redo()==null;
@@ -115,12 +125,12 @@ final class Check extends Paper {
         for(int id:new int[]{501,502})
             t.dispatchEvent(new java.awt.event.MouseEvent(t,id,2,0,300,600,1,false,1));
         assert t.page().cursor==2 && t.art.pen.getRGB(300,600-BAR)==0;
-        t.choose(SQUARE);t.choose(PLUS);
-        assert t.page().grid==2 && t.page().cursor==0;
+        t.choose(PLUS);
+        assert t.page().grid==1 && t.page().cursor==0;
         t.open(0);t.choose(UNDO);
         assert t.page().cursor==1 && (t.art.pen.getRGB(300,600-BAR)>>>24)==255;
-        t.choose(REDO);t.open(1);t.choose(PLAIN);t.choose(PEN);
-        assert t.index==1 && t.page().grid==0 && !t.eraser;
+        t.choose(REDO);t.open(1);t.choose(PEN);
+        assert t.index==1 && t.page().grid==1 && !t.eraser;
         System.out.println("PASS: interactive desktop scratchpad smoke test");
     }
     void continuous() throws Exception {
@@ -128,24 +138,28 @@ final class Check extends Paper {
         Viewport from=new Viewport(),to=new Viewport();
         Ink.Page bounds=new Ink.Page();
         scroll.begin(100,100);
-        assert !scroll.move(bounds,from,to,100,100);
-        assert !scroll.move(bounds,from,to,150,150);
+        assert !scroll.move(bounds,from,to,1748,100,100);
+        assert !scroll.move(bounds,from,to,1748,150,150);
+        assert !scroll.move(bounds,from,to,1748,0,0);
+        Ink deep=new Ink(false);deep.input(250,6000,.6f,true);bounds.commit(deep);
+        assert bounds.clamp(99999,1748)==deep.bottom()-874;
+        bounds.undo();assert bounds.limit(1748)==0;bounds.redo();
         to.navigate(bounds,9999999,9999999);
         assert to.left==0 && to.top==9999999;
         for(int i=0;i<50;i++){
             from.set(0,3200,1);to.copy(from);
             scroll.begin(100,100);
-            assert !scroll.move(bounds,from,to,107,108);
-            assert !scroll.move(bounds,from,to,60,140);
-            assert !scroll.move(bounds,from,to,180,100);
-            assert scroll.move(bounds,from,to,180,200);
+            assert !scroll.move(bounds,from,to,1748,107,108);
+            assert !scroll.move(bounds,from,to,1748,60,140);
+            assert !scroll.move(bounds,from,to,1748,180,100);
+            assert scroll.move(bounds,from,to,1748,180,200);
             assert to.left==0 && to.top==3110 && to.zoom==1;
-            assert scroll.move(bounds,from,to,190,210);
+            assert scroll.move(bounds,from,to,1748,190,210);
             assert to.left==0 && to.top==3100;
-            assert scroll.move(bounds,from,to,0,0);
+            assert scroll.move(bounds,from,to,1748,0,0);
             assert to.left==0 && to.top==3300;
             scroll.begin(100,100);
-            assert !scroll.move(bounds,from,to,95,90);
+            assert !scroll.move(bounds,from,to,1748,95,90);
         }
         assert !to.findInk(new Ink.Page(),1750);
         Ink.Page legacy=new Ink.Page();
@@ -156,7 +170,7 @@ final class Check extends Paper {
         legacy=load(bytes(legacy));
         assert to.findInk(legacy,1748)&&to.visible(legacy.strokes.get(2),1748);
         from.copy(to);scroll.begin(500,600);
-        assert scroll.move(legacy,from,to,300,400)&&to.left==from.left;
+        assert scroll.move(legacy,from,to,100,300,400)&&to.left==from.left;
         assert to.nextStrip(legacy,1748)&&to.visible(legacy.strokes.get(0),1748);
         assert to.nextStrip(legacy,1748)&&to.visible(legacy.strokes.get(1),1748);
         Rub rub=new Rub();

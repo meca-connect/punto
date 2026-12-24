@@ -30,8 +30,8 @@ public final class Try extends JPanel {
             case RUBBER: eraser=true;break;
             case UNDO: page().undo();break;
             case REDO: page().redo();break;
-            case TRASH:
-                if(JOptionPane.showConfirmDialog(this,"Move current scratch note to Trash?",
+            case ARCHIVE:
+                if(JOptionPane.showConfirmDialog(this,"Archive current scroll?",
                         "Punto",JOptionPane.OK_CANCEL_OPTION)==JOptionPane.OK_OPTION){
                     hidden.set(index);
                     int available=hidden.nextClearBit(0);
@@ -45,8 +45,7 @@ public final class Try extends JPanel {
                 }
                 menu.show(this,ox+(int)(X[NOTES]*zoom),oy+(int)(BAR*zoom));return;
             case PLUS:
-                Ink.Page n=new Ink.Page();n.grid=page().grid;book.add(n);cameras.add(new Viewport());open(book.size()-1);return;
-            case PLAIN:case DOTS:case SQUARE:page().grid=id-PLAIN;break;
+                Ink.Page n=new Ink.Page();book.add(n);cameras.add(new Viewport());open(book.size()-1);return;
             default:return;
         }
         redraw();
@@ -71,7 +70,7 @@ public final class Try extends JPanel {
         addMouseWheelListener(e->{
             if(stroke!=null)return;
             float travel=e.getWheelRotation()*120;
-            art.view.navigate(page(),0,art.view.top+travel);
+            art.view.navigate(page(),0,page().clamp(art.view.top+travel,art.visibleHeight));
             redraw();
         });
         redraw();

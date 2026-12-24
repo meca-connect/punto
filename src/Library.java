@@ -25,8 +25,8 @@ final class Library extends Dialog {
         super(context,android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
         this.trash=trash;
         this.sheet=sheet;
-        scale=sheet.scale;
-        setOnDismissListener(ignored->{closed=true;thumbnails.shutdownNow();});
+        scale=sheet.barScale;
+        setOnDismissListener(ignored->{sheet.feed().listener=null;closed=true;thumbnails.shutdownNow();});
     }
     int px(int n){return Math.round(scale*n);}
     private TextView label(String text,int size,boolean bold) {
@@ -36,57 +36,92 @@ final class Library extends Dialog {
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(size));
         return t;
     }
+    private boolean markdown;
+    private LinearLayout root;
+    private TextView tab(LinearLayout top,String text,boolean selected,Runnable click){
+        TextView v=label(text,40,selected);
+        v.setOnClickListener(ignore->click.run());v.setSelected(selected);
+        if(selected)v.setPaintFlags(v.getPaintFlags()|Paint.UNDERLINE_TEXT_FLAG);
+        top.addView(v,px(284),px(110));return v;
+    }
+    private void icon(LinearLayout top,String description,Runnable click){
+        View view=new View(getContext()){
+            final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+            protected void onDraw(Canvas c){
+                c.save();c.scale(scale,scale);c.translate(56,56);
+                pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(5);pen.setStyle(Paint.Style.STROKE);
+                if(description.equals("Archive")){
+                    c.drawRect(-26,-21,26,-8,pen);c.drawRect(-22,-8,22,23,pen);c.drawLine(-6,3,6,3,pen);
+                }else if(description.equals("Find ink")){
+                    c.drawCircle(-5,-5,18,pen);c.drawLine(8,8,24,24,pen);
+                }else{
+                    c.drawLine(-22,0,21,0,pen);c.drawLine(-22,0,-3,-19,pen);c.drawLine(-22,0,-3,19,pen);
+                }
+                c.restore();
+            }
+        };
+        view.setContentDescription(description);view.setOnClickListener(v->click.run());top.addView(view,px(112),px(112));
+    }
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
-        LinearLayout root=new LinearLayout(getContext());
+        root=new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(WHITE);
+        setContentView(root);display(false);
+        sheet.feed().listener=()->{if(!closed&&markdown)display(true);};
+    }
+    ListView documents;
+    void display(boolean md){
+        markdown=md;root.removeAllViews();
         LinearLayout top=new LinearLayout(getContext());top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(42),0,px(42),0);
-        TextView title=label(trash?"Trash":"Notes",64,true);title.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        top.addView(title,new LinearLayout.LayoutParams(0,px(188),1));
-        if(!trash){
-            TextView start=label("Start",34,false);
-            start.setOnClickListener(v->{dismiss();sheet.goToStart();});
-            top.addView(start,px(152),px(104));
-            TextView find=label("Find ink",34,false);
-            find.setOnClickListener(v->{dismiss();sheet.findInk();});
-            top.addView(find,px(212),px(104));
-            TextView finger=label("",32,false);
-            finger.setText(sheet.prefs.getBoolean("fingerErase",true)?"Finger erase on":"Finger erase off");
-            finger.setOnClickListener(v->{
-                boolean on=!sheet.prefs.getBoolean("fingerErase",true);
-                sheet.prefs.edit().putBoolean("fingerErase",on).apply();
-                finger.setText(on?"Finger erase on":"Finger erase off");
+        top.setPadding(px(32),0,px(32),0);
+        icon(top,"Back",()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
+        if(trash)top.addView(label("Archive",47,true),px(280),px(120));
+        else{
+            tab(top,"Scrolls",!md,()->display(false));
+            tab(top,"Markdown",md,()->display(true));
+            top.addView(new Space(getContext()),new LinearLayout.LayoutParams(0,1,1));
+            icon(top,"Find ink",()->{dismiss();sheet.findInk();});
+            icon(top,"Archive",()->{dismiss();new Library(sheet.getContext(),sheet,true).show();});
+            ImageView logo=new ImageView(getContext());
+            logo.setImageResource(getContext().getResources().getIdentifier("openai","drawable",getContext().getPackageName()));
+            logo.setColorFilter(0xffaaaaaa);logo.setPadding(px(26),px(26),px(26),px(26));
+            logo.setContentDescription("ChatGPT account");
+            logo.setOnClickListener(v->{dismiss();sheet.openDocument(true);});top.addView(logo,px(112),px(112));
+            ActionFeed.WORK.execute(()->{
+                try{
+                    if(!closed&&PlanLogin.signedIn(new PlanVault(sheet.getContext()).current()))
+                        sheet.post(()->{if(!closed)logo.setColorFilter(BLACK);});
+                }catch(Exception ignored){}
             });
-            top.addView(finger,px(318),px(104));
         }
-        TextView section=label(trash?"Notes":"Trash",34,false);
-        section.setOnClickListener(v->{dismiss();new Library(sheet.getContext(),sheet,!trash).show();});
-        top.addView(section,px(162),px(104));
-        TextView close=label("Done",34,false);
-        close.setOnClickListener(v->dismiss());
-        top.addView(close,px(148),px(104));root.addView(top);
-        if(!trash){
-            TextView ask=label("Summary    /    "+sheet.nameOf(sheet.current),35,true);
-            ask.setSingleLine(true);
-            ask.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            ask.setTextColor(WHITE);
-            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-            bg.setColor(BLACK);bg.setCornerRadius(px(18));ask.setBackground(bg);
-            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,px(105));
-            params.setMargins(px(42),0,px(42),px(38));root.addView(ask,params);
-            ask.setOnClickListener(v->{dismiss();sheet.openDocument();});
-        }
+        root.addView(top,-1,px(150));
         ArrayList<Integer> ids=new ArrayList<>();
-        if(!trash)ids.add(0);
-        for(int id=sheet.total;id>0;id--)if(sheet.trashed(id)==trash)ids.add(id);
+        if(!trash&&!md)ids.add(0);
+        for(int id=sheet.total;id>0;id--)if(!sheet.deleted(id)&&sheet.trashed(id)==trash&&
+            (!md||!sheet.feed().typed(id).isEmpty()||sheet.feed().hasContent(sheet.feed().document(id))))ids.add(id);
         if(ids.isEmpty()){
-            root.addView(label("Trash is empty",40,false),new LinearLayout.LayoutParams(-1,0,1));
-            setContentView(root);return;
+            root.addView(label(md?"No summaries yet":"Archive is empty",40,false),new LinearLayout.LayoutParams(-1,0,1));
+            return;
         }
-        if(trash)root.addView(label("Tap a note to restore it",32,false),-1,px(94));
+        if(md){
+            ListView list=documents=new ListView(getContext());
+            list.setAdapter(new BaseAdapter(){
+                public int getCount(){return ids.size();}
+                public Integer getItem(int i){return ids.get(i);}
+                public long getItemId(int i){return ids.get(i);}
+                public View getView(int i,View recycled,ViewGroup parent){
+                    TextView v=recycled instanceof TextView?(TextView)recycled:label("",31,false);
+                    v.setGravity(Gravity.START);v.setTypeface(Typeface.MONOSPACE);
+                    v.setPadding(px(64),px(42),px(64),px(42));v.setLineSpacing(px(5),1);
+                    v.setText(sheet.feed().markdown(ids.get(i)));return v;
+                }
+            });
+            list.setOnItemClickListener((p,v,i,id)->{dismiss();sheet.switchTo((int)id);});
+            root.addView(list,new LinearLayout.LayoutParams(-1,0,1));return;
+        }
+        if(trash)root.addView(label("Tap to restore   /   Hold to delete",32,false),-1,px(94));
         GridView grid=new GridView(getContext());
-        grid.setNumColumns(2);grid.setHorizontalSpacing(px(36));grid.setVerticalSpacing(px(34));
+        grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(px(390));grid.setHorizontalSpacing(px(36));grid.setVerticalSpacing(px(34));
         grid.setPadding(px(42),0,px(42),px(40));grid.setClipToPadding(false);
         grid.setBackgroundColor(WHITE);grid.setSelector(new android.graphics.drawable.ColorDrawable(WHITE));
         grid.setAdapter(new BaseAdapter(){
@@ -104,11 +139,11 @@ final class Library extends Dialog {
             else sheet.switchTo((int)id);
         });
         grid.setOnItemLongClickListener((p,v,index,id)->{
-            if(trash)return false;
+            if(trash){dismiss();sheet.deleteArchived((int)id);return true;}
             if(id==0)return true;
             dismiss();sheet.rename((int)id);return true;
         });
-        root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+        root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
     }
     private final class Card extends View {
         final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -116,28 +151,27 @@ final class Library extends Dialog {
         Bitmap image;
         String name;
         Card(){super(Library.this.getContext());}
-        @Override protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),px(496));}
+        @Override protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),Math.round(1.46f*MeasureSpec.getSize(w)));}
         void bind(final int n){
             if(id==n)return;
             id=n;image=null;
             name=sheet.nameOf(n);
-            setContentDescription(n==0?"New note":name);
+            setContentDescription(n==0?"New scroll":name);
             invalidate();
             if(n==0||closed)return;
             thumbnails.execute(()->{
                 if(id!=n || closed)return;
                 try{
                     Ink.Page data=sheet.disk.open(n,false);
-                    Bitmap bm=Bitmap.createBitmap(550,304,Bitmap.Config.RGB_565);
+                    Bitmap bm=Bitmap.createBitmap(350,436,Bitmap.Config.RGB_565);
                     bm.eraseColor(WHITE);
                     AndroidPaper art=new AndroidPaper();
                     sheet.position(n,data,art.view);
-                    art.visibleHeight=sheet.ink.getHeight()/scale;
+                    art.visibleHeight=1748;
                     // Transparent erasers from the first release need an ink layer.
-                    Bitmap strokes=Bitmap.createBitmap(550,304,Bitmap.Config.ARGB_8888);
+                    Bitmap strokes=Bitmap.createBitmap(350,436,Bitmap.Config.ARGB_8888);
                     art.canvas=new Canvas(strokes);
-                    float z=Math.min(550f/W,304f/art.visibleHeight);
-                    art.canvas.translate((550-W*z)*0.5f,0);
+                    float z=350f/W;
                     art.canvas.scale(z,z);art.canvas.clipRect(0,0,W,art.visibleHeight);
                     art.render(data,null);
                     new Canvas(bm).drawBitmap(strokes,0,0,null);
@@ -146,25 +180,25 @@ final class Library extends Dialog {
             });
         }
         @Override protected void onDraw(Canvas c){
-            float w=getWidth()/scale;
+            float w=getWidth()/scale,h=getHeight()/scale;
             c.save();c.scale(scale,scale);
             p.setColor(id==sheet.current?BLACK:0xffadadad);p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(id==sheet.current?4:2);
-            c.drawRoundRect(3,3,w-3,491,23,23,p);
+            c.drawRoundRect(3,3,w-3,h-3,23,23,p);
             p.setStyle(Paint.Style.FILL);p.setColor(BLACK);
             if(id==0){
                 p.setStrokeWidth(5);p.setStrokeCap(Paint.Cap.ROUND);
                 c.drawLine(w/2-30,202,w/2+30,202,p);c.drawLine(w/2,172,w/2,232,p);
                 p.setTextAlign(Paint.Align.CENTER);p.setTextSize(34);
-                c.drawText("New note",w/2,305,p);
+                c.drawText("New scroll",w/2,305,p);
             }else{
-                if(image!=null)c.drawBitmap(image,null,new RectF(38,34,w-38,350),p);
-                p.setColor(0xffd0d0d0);p.setStrokeWidth(2);c.drawLine(32,385,w-32,385,p);
+                if(image!=null)c.drawBitmap(image,null,new RectF(24,22,w-24,22+(w-48)*436/350),p);
+                p.setColor(0xffd0d0d0);p.setStrokeWidth(2);c.drawLine(24,h-92,w-24,h-92,p);
                 p.setTextAlign(Paint.Align.LEFT);p.setTextSize(34);p.setColor(BLACK);
                 String nameShown=android.text.TextUtils.ellipsize(name,new android.text.TextPaint(p),
                     w-125,android.text.TextUtils.TruncateAt.END).toString();
-                c.drawText(nameShown,38,450,p);
-                if(id==sheet.current)c.drawCircle(w-56,438,10,p);
+                c.drawText(nameShown,26,h-34,p);
+                if(id==sheet.current)c.drawCircle(w-40,h-44,10,p);
             }
             c.restore();
         }

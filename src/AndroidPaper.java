@@ -30,8 +30,8 @@ final class AndroidPaper extends Paper {
     }
     void text(String s,float x,float y,int color,float size) {
         paint.setStyle(Paint.Style.FILL); paint.setColor(color);paint.setTextSize(size);
-        if(paint.measureText(s)>230)s=android.text.TextUtils.ellipsize(s,
-                new android.text.TextPaint(paint),230,android.text.TextUtils.TruncateAt.END).toString();
+        if(paint.measureText(s)>366)s=android.text.TextUtils.ellipsize(s,
+                new android.text.TextPaint(paint),366,android.text.TextUtils.TruncateAt.END).toString();
         canvas.drawText(s,x,y-(paint.ascent()+paint.descent())*0.5f,paint);
     }
     void line(int c,float width,float... xy){
@@ -41,6 +41,10 @@ final class AndroidPaper extends Paper {
         canvas.drawPath(path,paint);
     }
     @Override void stroke(Ink s) {
+        if(s.text!=null){
+            canvas.save();canvas.translate(view.x(s.originX),view.y(s.originY));canvas.scale(view.zoom,view.zoom);
+            Typing.layout(s.text,(int)Ink.x(s.at(1))).draw(canvas);canvas.restore();return;
+        }
         if(s.size<3){super.stroke(s);return;}
         float x=view.x(s.originX),y=view.y(s.originY),m=s.scale*view.zoom;
         if(canvas.quickReject(x+s.l*m,y+s.t*m,x+s.r*m,y+s.b*m,Canvas.EdgeType.AA))return;

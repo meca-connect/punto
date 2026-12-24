@@ -25,7 +25,7 @@ final class PanelSmoke {
             ok(RESPONSES.equals(url) && "testing".equals(access),"unexpected request");
             JSONObject data=new JSONObject(body);
             ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
-            ok(PlanLogin.LUNA.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
+            ok(PlanLogin.ASTRA.equals(data.getString("model"))&&"low".equals(data.getJSONObject("reasoning").getString("effort")),"model");
             requests++;
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
             boolean wide=parts.length()==4;
@@ -55,6 +55,9 @@ final class PanelSmoke {
                 "{\"text\":\"Priority\",\"evidence\":\"Priority task\",\"starred\":true,\"region\":1}],"+
                 "\"summary\":\"Test summary\",\"highlights\":[{\"text\":\"Marked text\",\"region\":1}],"+
                 "\"questions\":[{\"q\":\"Test question?\",\"answer\":\"Only in Markdown\"}]}";
+            answer=new JSONObject(answer).put("title","Fallback").put("titleLine",wide?"TITLE: Fixture B":"Título Fixture A")
+                .put("dates",new JSONArray().put(new JSONObject().put("text","03/04 — reunión").put("evidence","reunión 03/04").put("region",1)))
+                .put("insights",new JSONArray().put(new JSONObject().put("text","New fact").put("evidence","Source").put("region",1))).toString();
             return stream(new BufferedReader(new StringReader("data: "+new JSONObject()
                 .put("type","response.output_text.delta").put("delta",answer)+"\n\ndata: {\"type\":\"response.completed\"}\n\n")));
         }
@@ -65,9 +68,27 @@ final class PanelSmoke {
         feed=new ActionFeed(a,s){@Override PlanHttp createTransport(){return stub;}};
         a.actions=feed;feed.resume();panel=new SummaryPanel(a,s,stub);
     }
+    void testPdf()throws Exception{
+        File f=File.createTempFile("probe",".pdf",a.getCacheDir());
+        try{
+            try(FileOutputStream out=new FileOutputStream(f)){ScrollPdf.write(out,"Scroll",sheet.page.freeze());}
+            try(android.os.ParcelFileDescriptor fd=android.os.ParcelFileDescriptor.open(f,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                android.graphics.pdf.PdfRenderer reader=new android.graphics.pdf.PdfRenderer(fd)){
+                ok(reader.getPageCount()==2,"sparse PDF");
+                try(android.graphics.pdf.PdfRenderer.Page page=reader.openPage(0)){
+                    android.graphics.Bitmap bm=android.graphics.Bitmap.createBitmap(1404,1872,android.graphics.Bitmap.Config.ARGB_8888);
+                    page.render(bm,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    ok((bm.getPixel(60,388)&255)<200,"PDF ink");
+                    bm.recycle();
+                }
+            }
+        }finally{f.delete();}
+        ok(ScrollFiles.available(new HashSet<>(Arrays.asList("F.pdf","F (2).pun")),"F").equals("F (3)"),"no overwrite");
+        ok(ScrollFiles.link("","A (2).pun").contains("A%20%282%29.pun"),"relative link");
+    }
     void start()throws Exception{
         ok("gpt-6.2-sol".equals(PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6-luna\",\"visibility\":\"hide\"},{\"slug\":\"gpt-6.2-sol\",\"visibility\":\"list\"}]"))),"model fallback");
-        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"}]"));
+        try{PlanLogin.choose(new JSONArray("[{\"slug\":\"unknown\",\"visibility\":\"list\"}]"));
             throw new AssertionError("unexpected model");}catch(Problem good){}
         String path="http://127.0.0.1:1234/auth/callback?state=xyz&code=sample&client_id=example";
         ok(PlanLogin.validateCallback(Uri.parse(path),"xyz",null).equals("example"),"callback");
@@ -85,6 +106,7 @@ final class PanelSmoke {
             Ink stroke=new Ink(false,v);stroke.input(60,300,0.6f,true);p.commit(stroke);
         }
         sheet.changed();sheet.flush();
+        testPdf();
         panel.show();waitFor(0);
     }
     void waitFor(int phase){
@@ -111,8 +133,11 @@ final class PanelSmoke {
                 }else if(phase==1){
                     if(!feed.pending.isEmpty()){waitFor(1);return;}
                     ok(stub.requests==2&&stub.singleNotes==1&&stub.wideNotes==1&&
-                        feed.markdown(1).contains("Note 01")&&!panel.text().contains("Note 01")&&panel.text().contains("Note 02"),"per note");
+                        feed.markdown(1).contains("Fixture A")&&!panel.text().contains("Fixture A")&&panel.text().contains("Fixture B"),"per note");
+                    ok(feed.unread(1)&&!feed.unread(2)&&feed.insightCount(1)==1,"unread");
+                    ok(ActionPages.explicitTitle("on title - Road map").equals("Road map"),"inline title");
                     String md=panel.text();
+                    ok(md.contains("## Dates")&&md.contains("03/04 — reunión"),"date retained");
                     ok(md.contains("## Summary")&&md.contains("Test summary")&&md.contains("## Action items"),"sections");
                     ok(md.contains("○ Marked text")&&md.contains("★ Priority")&&md.indexOf("★ Priority")<md.indexOf("Test task"),"priority");
                     ok(md.contains("## Questions")&&md.contains("Only in Markdown"),"markdown answers");
@@ -121,7 +146,12 @@ final class PanelSmoke {
                         if(child instanceof android.widget.TextView)
                             ok(!((android.widget.TextView)child).getText().toString().contains("Only in Markdown"),"answer in preview");
                     }
-                    ok(sheet.hitTool(807,62)==Paper.SUMMARY,"summary button");
+                    android.view.ViewGroup card=(android.view.ViewGroup)panel.thread.getChildAt(panel.thread.getChildCount()-1);
+                    ok(card.getChildAt(1).getVisibility()==View.GONE,"card collapsed");
+                    card.getChildAt(0).performClick();
+                    ok(card.getChildAt(1).getVisibility()==View.VISIBLE&&
+                        ((android.widget.TextView)card.getChildAt(1)).getText().toString().equals("Only in Markdown"),"expand answer");
+                    ok(sheet.hitTool(1054,62)==Paper.SUMMARY,"summary button");
                     feed.checked(2,feed.document(2).getJSONArray("tasks").getJSONObject(0),true);
                     feed.edited(2);
                     // Advance just the test deadline, avoiding a five-second wall clock wait.
@@ -130,7 +160,7 @@ final class PanelSmoke {
                     ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
                     panel.updateButton.performClick();waitFor(3);
                 }else{
-                    ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Note 01"),"scoped refresh");
+                    ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Fixture A"),"scoped refresh");
                     ok(feed.prefs.getInt("count.2",0)==0,"identical update archived twice");
                     feed.pause(1);feed.edited(1);
                     ok(!feed.enabled(1)&&feed.enabled(2)&&!feed.pending.contains(1),"per-note pause");
@@ -141,7 +171,28 @@ final class PanelSmoke {
                     ok(!panel.text().contains("Private kept text")&&feed.historyMarkdown(2).contains("Private kept text"),"private kept");
                     ok(new ActionFeed(a,sheet).markdown(2).contains("[x]"),"disk persistence");
                     panel.dismiss();
-                    Log.i("PuntoCheck","PASS 4 · auto summary, cropped ink, priority, highlights, Markdown, archive, offline, persistence");
+                    Library library=new Library(a,sheet);library.show();library.display(true);
+                    android.widget.ListView list=library.documents;
+                    ok(list.getCount()==1&&list.getItemIdAtPosition(0)==2,"empty scroll filtered");
+                    feed.saveScan(1,ActionPages.blank().put("summary","Other").put("updated",1L));
+                    library.display(true);
+                    ok(library.documents.getCount()==2,"combined markdown");
+                    feed.erased(1,new Ink.Page());
+                    ok(library.documents.getCount()==1&&!feed.markdown(1).contains("Other"),"erase removes Markdown");
+                    feed.purge(1);ok(!feed.historyMarkdown(1).contains("Only in Markdown"),"purge");
+                    library.dismiss();
+                    ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
+                    int bar=sheet.barPx;
+                    a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                    sheet.postDelayed(()->{
+                        try{
+                            ok(sheet.getWidth()>sheet.getHeight()&&sheet.barPx==bar,"landscape toolbar");
+                            a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                            sheet.postDelayed(()->Log.i("PuntoCheck",sheet.getHeight()>sheet.getWidth()&&sheet.barPx==bar?
+                                "PASS 4 · rotation, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline":
+                                "FAIL portrait toolbar"),1200);
+                        }catch(Throwable ex){Log.e("PuntoCheck","FAIL rotation",ex);}
+                    },1400);
                 }
             }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}
         },90);

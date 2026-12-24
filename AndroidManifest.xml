@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="mx.punto"
-    android:versionCode="15" android:versionName="0.7.1">
+    android:versionCode="16" android:versionName="0.8.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <application android:label="Punto" android:icon="@drawable/punto"
+    <application android:label="Hitch Scroll" android:icon="@drawable/punto"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:extractNativeLibs="true" android:hardwareAccelerated="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen">
         <activity android:name=".Notebook" android:exported="true"
-            android:screenOrientation="portrait" android:resizeableActivity="false"
+            android:screenOrientation="fullSensor" android:resizeableActivity="false"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

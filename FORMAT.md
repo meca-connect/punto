@@ -1,6 +1,15 @@
-# Punto stroke format
+# Hitch Scroll stroke format
 
-Punto created this binary format for its own vector ink. It is independent of Supernote .note, PDF and PNG. Android stores one private file named `sheet-<id>.pun` per note. The name comes from the earliest page-based prototype. See `src/Ink.java` for the codec and `src/ink.rs` for sample generation.
+The original Punto prototype created this binary format for its own vector ink. It is independent of Supernote .note, PDF and PNG. Android stores one private file named `sheet-<id>.pun` per scroll. The name comes from the earliest page-based prototype. See `src/Ink.java` for the codec and `src/ink.rs` for sample generation.
+
+## Version 3
+
+New saves use magic 50 55 4E 03. The layout follows version 2, with two extensions.
+
+1. Right before the checksum, read an unsigned byte length followed by that many UTF-8 bytes naming a sibling Markdown file. No absolute paths, separators or control characters are allowed. The checksum covers the reference. The Markdown is separate, so checking a task can update it without rewriting the ink.
+2. A history record starting with signed INT_MIN represents text. Read a signed 32-bit prior text index (−1 for insertion), two doubles for the top left, then three 32-bit integers for width, height and UTF-8 byte count followed by the text bytes. Apply a replacement by hiding the earlier block. A zero-count erase command can also hide text. Use the stored width for wrapping. The Android renderer uses 40 logical units with 8 extra units between lines.
+
+A PDF is a derived rendering. It omits hidden records and empty intervening sheets. A folder export also adds relative links from the Markdown to the PDF and editable ink. Markdown, PDF and editable ink files are unencrypted.
 
 ## Version 2
 
@@ -25,8 +34,8 @@ For a sample, bits 0–19 are local X in sixteenths of a unit, bits 20–39 are 
 
 Replay records up to the cursor. Collect the referenced hidden indices, then draw the remaining pen strokes and legacy cuts in order. A new edit discards the redo branch. Raw pressure, tilt and timestamps are absent. Width already includes pressure filtering.
 
-Version 1 has magic 50 55 4E 01. It omits the two origins and scale (assume 0, 0, 1), and has no zero-count records. A subsequent save writes version 2. The reader accepts up to 200,000 records and 64,000,000 bytes per file.
+Version 1 has magic 50 55 4E 01. It omits the two origins and scale (assume 0, 0, 1), and has no zero-count records. A subsequent save writes version 3. The reader accepts up to 200,000 records and 64,000,000 bytes per file.
 
 ## Outside the file
 
-Android SharedPreferences named `notebook` hold the active ID (`page`), names (`name.<id>`), position (`cam.<id>.x` and `y` as double bits), recoverable deletion flags (`trash.<id>`), pen overlay choice and finger erase setting. The reader always opens at 1×. Moving to Trash retains the file on disk. Restoring removes the flag. A PNG export captures the visible region only. The checksum detects accidental damage and provides no encryption.
+Android SharedPreferences named `notebook` hold the active ID (`page`), names (`name.<id>`), position (`cam.<id>.x` and `y` as double bits), recoverable deletion flags (`trash.<id>`), pen overlay choice and finger erase setting. The reader always opens at 1×. Moving to Archive retains the file on disk. Restoring removes the flag. A PNG export captures the visible region only. The checksum detects accidental damage and provides no encryption.

@@ -28,6 +28,11 @@ public final class Notebook extends Activity {
         sheet=new Sheet();
         actions=new ActionFeed(this,sheet);
         setContentView(sheet);
+        actions.typed(sheet.current,sheet.page);actions.sync(sheet.current);
+    }
+    @Override public boolean onKeyDown(int code,KeyEvent event){
+        if(sheet!=null&&sheet.typing.key(event))return true;
+        return super.onKeyDown(code,event);
     }
     @Override protected void onStart(){super.onStart();wifi.start();actions.resume();}
     @Override protected void onStop(){actions.sleep();wifi.stop();super.onStop();}
@@ -53,9 +58,25 @@ public final class Notebook extends Activity {
         export=sheet.paper.copy(Bitmap.Config.ARGB_8888,true);
         new Canvas(export).drawBitmap(sheet.ink,0,0,null);
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("image/png").putExtra(Intent.EXTRA_TITLE,"Punto-"+sheet.current+".png");
+            .setType("image/png").putExtra(Intent.EXTRA_TITLE,"Hitch Scroll-"+sheet.current+".png");
         try { startActivityForResult(i,PNG); }
         catch(ActivityNotFoundException unavailable) {export=null;note("No file picker on this device");}
+    }
+    private Ink.Snapshot exportInk;
+    private String exportBody,exportTitle;
+    private String safeName(String title){return title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_").trim();}
+    void saveScroll(boolean pdf){
+        if(sheet.readError||exportInk!=null)return;
+        sheet.flush();exportInk=sheet.page.freeze();
+        exportBody=actions.markdown(sheet.current);exportTitle=safeName(sheet.nameOf(sheet.current));
+        while(exportTitle.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>220)
+            exportTitle=exportTitle.substring(0,exportTitle.offsetByCodePoints(exportTitle.length(),-1));
+        try{
+            if(pdf)startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/pdf").putExtra(Intent.EXTRA_TITLE,exportTitle+".pdf"),204);
+            else startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE),203);
+        }
+        catch(ActivityNotFoundException e){exportInk=null;exportBody=null;note("No folder picker available");}
     }
     private String actionExport;
     void exportActions(String title,String markdown){
@@ -67,6 +88,34 @@ public final class Notebook extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent i) {
         super.onActivityResult(code,result,i);
+        if(code==203||code==204){
+            final Ink.Snapshot strokes=exportInk;
+            final String markdown=exportBody,title=exportTitle;
+            exportInk=null;exportBody=null;
+            if(strokes==null||result!=RESULT_OK||i==null||i.getData()==null)return;
+            new Thread(()->{
+                try{
+                    if(code==204){
+                        android.net.Uri uri=i.getData();
+                        try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                            if(out==null)throw new IOException();
+                            ScrollPdf.write(out,title,strokes);
+                        }
+                        runOnUiThread(()->{
+                            Intent send=new Intent(Intent.ACTION_SEND).setType("application/pdf")
+                                .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            send.setClipData(ClipData.newRawUri(title,uri));
+                            try{startActivity(Intent.createChooser(send,"Share PDF"));}
+                            catch(ActivityNotFoundException|SecurityException unavailable){note("PDF saved");}
+                        });
+                        return;
+                    }
+                    String name=ScrollFiles.write(getContentResolver(),i.getData(),title,strokes,markdown);
+                    runOnUiThread(()->note("Saved "+name+" · PDF, Markdown and ink"));
+                }catch(Exception e){runOnUiThread(()->note("Could not save. Try another folder."));}
+            },"Punto-export").start();
+            return;
+        }
         if(code==202){
             String text=actionExport;actionExport=null;
             if(text==null||result!=RESULT_OK||i==null||i.getData()==null)return;
@@ -100,6 +149,29 @@ public final class Notebook extends Activity {
         final Rub rub=new Rub();
         boolean moving,rubbing,tracking,two;
         final Scroll scroll=new Scroll();
+        final Margins margins=new Margins();
+        final TitleBox titleBox=new TitleBox();
+        final Typing typing=new Typing(this);
+        boolean titleTap,bodyTap;
+        float tapX,tapY;
+        void newPage(){
+            current=++total;page=new Ink.Page();
+            prefs.edit().putBoolean("box."+current,true).putInt("lastId",total).apply();
+        }
+        float barScale,barOffset;
+        ActionFeed feed(){return actions;}
+        void details(){
+            art.title=nameOf(current);
+            titleBox.bind(prefs.getBoolean("box."+current,false),current,
+                art.title.equals("Scroll "+(current<10?"0":"")+current)?"":art.title,page);
+            if(actions==null)return;
+            margins.insights(actions.insightCount(current),actions.unread(current));
+            if(toolbar!=null){
+                header();invalidate(0,0,getWidth(),barPx+(int)(TitleBox.B*scale));
+                int cy=getHeight()-Math.round(76*scale);
+                invalidate(0,cy-(int)(60*scale),(int)(110*scale),cy+(int)(60*scale));
+            }
+        }
         final Overview overview=new Overview();
         float eraseX,eraseY;
         long lastPen=-1000;
@@ -120,7 +192,7 @@ public final class Notebook extends Activity {
         }
         void recall(){
             position(current,page,camera);
-            art.title=prefs.getString("name."+current,"");
+            details();
         }
         boolean foundInk;
         void goToStart(){
@@ -128,15 +200,16 @@ public final class Notebook extends Activity {
             camera.navigate(page,0,page.startY);
             wet.clear();remember();redraw();
         }
-        void openDocument(){
+        void openDocument(){openDocument(false);}
+        void openDocument(boolean account){
             if(panel!=null && panel.isShowing())return;
-            panel=new SummaryPanel(Notebook.this,this);
+            panel=new SummaryPanel(Notebook.this,this);panel.showAccount=account;
             panel.setOnDismissListener(d->panel=null);
             panel.show();
         }
         void findInk(){
             boolean found=foundInk?camera.nextStrip(page,art.visibleHeight):camera.findInk(page,art.visibleHeight);
-            if(!found){note("No ink in this note");return;}
+            if(!found){note("No ink in this scroll");return;}
             foundInk=true;
             wet.clear();remember();redraw();
         }
@@ -146,48 +219,63 @@ public final class Notebook extends Activity {
             flush();remember();wet.clear();
             if(n==0){
                 if(total>=999999)return;
-                int grid=page.grid;
-                current=++total;page=new Ink.Page();page.grid=grid;
+                newPage();
                 readError=false;diskSave();recall();
             }else load(n,false);
-            overview.changed();eraser=false;wet.setPen(!readError);remember();redraw();
+            overview.changed();eraser=false;wet.setPen(!readError);remember();redraw();actions.typed(current,page);actions.sync(current);
         }
+        boolean deleted(int n){return prefs.getBoolean("deleted."+n,false);}
         boolean trashed(int n){return prefs.getBoolean("trash."+n,false);}
         int newest(int skip){
-            for(int id=total;id>0;id--)if(id!=skip&&!trashed(id))return id;
+            for(int id=total;id>0;id--)if(id!=skip&&!deleted(id)&&!trashed(id))return id;
             return 0;
         }
         String nameOf(int id){
             String name=prefs.getString("name."+id,"");
-            return name.isEmpty()?"Note "+(id<10?"0":"")+id:name;
+            if(name.isEmpty()&&actions!=null)name=actions.title(id);
+            return name.isEmpty()?"Scroll "+(id<10?"0":"")+id:name;
         }
-        void delete(int id){
-            new AlertDialog.Builder(Notebook.this).setTitle("Delete “"+nameOf(id)+"”?")
-                .setMessage("You can restore it from Notes → Trash.")
+        void archive(int id){
+            new AlertDialog.Builder(Notebook.this).setTitle("Archive “"+nameOf(id)+"”?")
+                .setMessage("Restore it anytime from Archive.")
                 .setNegativeButton("Cancel",null)
-                .setPositiveButton("Move to Trash",(d,w)->moveToTrash(id)).show();
+                .setPositiveButton("Archive",(d,w)->moveToTrash(id)).show();
         }
         void moveToTrash(int id){
             flush();
             if(disk.error){disk.kick();note("Save pending. Try again when saved.");return;}
             if(current==id) switchTo(newest(id));
-            if(current==id){note("Could not switch notes. Nothing was deleted.");return;}
+            if(current==id){note("Could not switch scrolls. Nothing was deleted.");return;}
             prefs.edit().putBoolean("trash."+id,true).apply();
             actions.unsubscribe(id);
-            note("Moved to Trash");
+            note("Archived");
+        }
+        void deleteArchived(int id){
+            if(!trashed(id)||deleted(id)||id==current)return;
+            new AlertDialog.Builder(Notebook.this).setTitle("Delete “"+nameOf(id)+"” permanently?")
+                .setMessage("Removes handwriting, Markdown and history from Hitch Scroll. Exported copies stay in their folders.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{
+                    if(!trashed(id)||id==current)return;
+                    prefs.edit().putBoolean("deleted."+id,true).putInt("lastId",total)
+                        .remove("box."+id).remove("name."+id).remove("cam."+id+".x").remove("cam."+id+".y")
+                        .remove("cam."+id+".z").apply();
+                    actions.purge(id);
+                    disk.purge(id,()->note("Scroll deleted"));
+                }).show();
         }
         void restoreNote(int id){
+            if(deleted(id))return;
             prefs.edit().remove("trash."+id).apply();switchTo(id);
         }
         void rename(int id){
             EditText name=new EditText(Notebook.this);
-            name.setSingleLine(true);name.setHint("Note "+id);
-            name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(36)});
+            name.setSingleLine(true);name.setHint("Automatic title");
+            name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
             name.setText(prefs.getString("name."+id,""));name.selectAll();
-            new AlertDialog.Builder(Notebook.this).setTitle("Note name").setView(name)
+            new AlertDialog.Builder(Notebook.this).setTitle("Scroll title").setView(name)
                 .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
                     prefs.edit().putString("name."+id,name.getText().toString().trim()).apply();
-                    if(id==current){art.title=prefs.getString("name."+id,"");header();invalidate();}
+                    actions.sync(id);if(id==current){details();invalidate();}
                 }).show();
         }
         Ink.Page page;
@@ -202,17 +290,20 @@ public final class Notebook extends Activity {
         final Runnable clearOverlay=()->{ if(live==null)wet.clear(); };
         final Runnable save=this::flush;
         final Rect damage=new Rect();
-        void diskSave(){disk.save(current,page);}
+        void diskSave(){
+            disk.save(current,page);
+            if(actions!=null&&!disk.markdownPath(current).exists())actions.sync(current);
+        }
         Sheet(){
             super(Notebook.this);
             setWillNotDraw(false);
             disk=new Store(getFilesDir(),this::diskStatus);
-            total=disk.total();
+            total=Math.max(disk.total(),prefs.getInt("lastId",1));
             current=Math.min(total,Math.max(1,prefs.getInt("page",1)));
             if(trashed(current)){
                 current=newest(0);
                 if(current==0){
-                    current=++total;page=new Ink.Page();diskSave();remember();
+                    newPage();diskSave();remember();
                 }
             }
             fast=prefs.getBoolean("nativePen",true);
@@ -222,14 +313,16 @@ public final class Notebook extends Activity {
             try {
                 Ink.Page next=disk.open(n,startup && n==1 && total==1);
                 page=next;current=n;readError=false;recall();
-                if(startup && !disk.path(current).exists())diskSave();
+                if(startup && !disk.path(current).exists()){
+                    prefs.edit().putBoolean("box."+current,true).apply();diskSave();
+                }
             } catch(IOException e){
                 if(startup){page=new Ink.Page();readError=true;}
-                note("Could not read this note. Original kept.");
+                note("Could not read this scroll. Original kept.");
             }
         }
         void diskStatus(){
-            if(disk.error)note("Save failed. Check storage, then tap the note title.");
+            if(disk.error)note("Save failed. Check storage, then tap the scroll title.");
             header();invalidate();
         }
         void activate(){
@@ -249,9 +342,17 @@ public final class Notebook extends Activity {
             if(dirty){removeCallbacks(save);dirty=false;if(!readError)diskSave();}
         }
         boolean dirty;
-        void changed(){
-            foundInk=false;actions.edited(current);
+        void changed(){changed(false);}
+        void changed(boolean erased){
+            foundInk=false;
+            if(erased){actions.erased(current,page);if(titleBox.enabled&&titleBox.hasInk)details();}
+            if(live==null)actions.typed(current,page);
+            actions.edited(current);
             overview.changed();saveLater();
+            if(toolbar!=null){
+                invalidate(getWidth()-(int)(44*scale),barPx,getWidth(),getHeight());
+                if(camera.top>page.limit(art.visibleHeight)){redraw();remember();}
+            }
         }
         void saveLater(){
             dirty=true;
@@ -260,39 +361,42 @@ public final class Notebook extends Activity {
         }
         @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
             if(w<=0 || h<=0)return;
-            finish(false);
-            scale=w/(float)W;barPx=Math.round(BAR*scale);
+            stopGesture(true);button=-1;finish(false);
+            scale=w/(float)W;
+            barScale=Math.min(w,h)/(float)W;
+            barOffset=(w-W*barScale)*.5f;
+            barPx=Math.round(BAR*barScale);
             if(h<=barPx)return;
             paper=Bitmap.createBitmap(w,h-barPx,Bitmap.Config.RGB_565);
             ink=Bitmap.createBitmap(w,h-barPx,Bitmap.Config.ARGB_8888);
             tiles=new InkTiles(ink);
             toolbar=Bitmap.createBitmap(w,barPx,Bitmap.Config.ARGB_8888);
             layer=new Canvas(ink);layer.scale(scale,scale);
-            redraw();
+            details();redraw();
             if(hasWindowFocus())activate();
         }
         void header(){
             if(toolbar==null)return;
-            art.canvas=new Canvas(toolbar);art.canvas.scale(scale,scale);
+            art.canvas=new Canvas(toolbar);art.canvas.drawColor(WHITE);
+            art.canvas.translate(barOffset,0);art.canvas.scale(barScale,barScale);
             art.bar(page,eraser,current,total,disk.error||readError);
             if(wifi.warning())wifi.draw(art.canvas);
         }
         void pattern(){
             art.canvas=new Canvas(paper);art.canvas.scale(scale,scale);
-            art.background(page.grid,paper.getHeight()/scale+1);
-            if(page.grid!=Ink.Page.PLAIN){
+            art.background(Ink.Page.DOTS,paper.getHeight()/scale);
+            if(movingGrid.getShader()==null){
                 Bitmap stamp=Bitmap.createBitmap(STEP,STEP,Bitmap.Config.ARGB_8888);
                 Canvas c=new Canvas(stamp);c.drawColor(Color.WHITE);
-                Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-                p.setColor(page.grid==Ink.Page.DOTS?0xffaaaaaa:0xffcccccc);
-                if(page.grid==Ink.Page.DOTS)c.drawCircle(42,30,2.2f,p);
-                else{p.setStrokeWidth(1.4f);c.drawLine(42,0,42,60,p);c.drawLine(0,30,60,30,p);}
+                Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(0xffaaaaaa);
+                c.drawCircle(42,30,2.2f,p);
                 movingGrid.setShader(new BitmapShader(stamp,Shader.TileMode.REPEAT,Shader.TileMode.REPEAT));
-            }else movingGrid.setShader(null);
+            }
         }
         void redraw(){
             long began=android.os.SystemClock.uptimeMillis();
             art.visibleHeight=ink.getHeight()/scale;
+            camera.set(camera.left,page.clamp(camera.top,art.visibleHeight),1);
             ink.eraseColor(Color.TRANSPARENT);
             tiles.reset();
             art.canvas=layer;art.render(page,null);pattern();header();invalidate();
@@ -314,13 +418,16 @@ public final class Notebook extends Activity {
                         movingGrid.getShader().setLocalMatrix(patternMatrix);
                         c.drawRect(0,0,getWidth(),ink.getHeight(),movingGrid);
                     }
-                    c.translate(0,preview.y(camera.top)*scale);
+                    c.restore();titleBox.draw(c,preview,barPx,scale);
+                    c.save();c.clipRect(0,barPx,getWidth(),getHeight());c.translate(0,barPx+preview.y(camera.top)*scale);
                     tiles.draw(c,0);c.restore();
                     overview.draw(c,preview,barPx,scale);
                 } else {
                     c.drawBitmap(paper,0,barPx,null);
+                    titleBox.draw(c,camera,barPx,scale);
                     tiles.draw(c,barPx);
                 }
+                margins.draw(c,page,moving?preview:camera,barPx,scale,art.visibleHeight);
             }
             if(cleanAfterFrame && live==null){
                 cleanAfterFrame=false;
@@ -362,7 +469,7 @@ public final class Notebook extends Activity {
                 return;
             }
             if(id==PLUS){switchTo(0);return;}
-            if(id==TRASH){delete(current);return;}
+            if(id==ARCHIVE){archive(current);return;}
             if(readError)return;
             if(id==PEN || id==RUBBER) {
                 eraser=id==RUBBER;
@@ -374,9 +481,9 @@ public final class Notebook extends Activity {
             } else if(id==UNDO || id==REDO){
                 Ink area=id==UNDO?page.undo():page.redo();
                 if(area==null)return;
-                restore(area);changed();
-            } else if(id>=PLAIN && id<=SQUARE){
-                page.grid=id-PLAIN;pattern();saveLater();
+                if(area.text!=null)redraw();else restore(area);
+                if(titleBox.enabled&&TitleBox.touches(area))details();
+                changed(area.replaces>=0||(id==UNDO?!area.cut:area.cut));
             }
             header();invalidate();
         }
@@ -400,6 +507,9 @@ public final class Notebook extends Activity {
             if(live.targets!=null){sweep(x/scale,(y-barPx)/scale,19);return;}
             if(live.input(x/scale,(y-barPx)/scale,pressure,end)){
                 int i=live.size-1;
+                if(titleBox.enabled&&!titleBox.hasInk&&TitleBox.touches(live)){
+                    titleBox.hasInk=true;invalidate(0,barPx,getWidth(),barPx+(int)(TitleBox.B*scale));
+                }
                 art.canvas=layer;art.segment(live,i);
                 long a=live.at(Math.max(0,i-1)),b=live.at(i);
                 int pad=(int)((live.cut?33:3)*scale)+3;
@@ -429,12 +539,12 @@ public final class Notebook extends Activity {
             }
             if(cancel){
                 if(live.targets!=null)page.rebuild();
-                restore(live);
+                restore(live);if(titleBox.enabled)details();
             } else if(live.targets==null || !live.targets.isEmpty()){
                 boolean wasUndo=page.cursor>0,wasRedo=page.cursor<page.strokes.size();
                 page.commit(live);
                 if(!wasUndo || wasRedo){header();damage.union(0,0,getWidth(),barPx);}
-                changed();
+                changed(live.cut);
             }
             penId=-1; live=null;
             wet.setPen(!eraser);
@@ -450,7 +560,7 @@ public final class Notebook extends Activity {
         void stopGesture(boolean cancel) {
             if(rubbing)finish(cancel);
             boolean redraw=moving;
-            moving=tracking=rubbing=two=false;rub.armed=false;
+            moving=tracking=rubbing=two=false;rub.armed=false;margins.cancel();
             if(redraw){
                 if(!cancel){camera.copy(preview);remember();redraw();}
                 else invalidate();
@@ -478,19 +588,34 @@ public final class Notebook extends Activity {
             if(action==MotionEvent.ACTION_DOWN){
                 if(readError)return;
                 tracking=true;anchor.copy(camera);preview.copy(camera);
+                tapX=e.getX()/scale;tapY=(e.getY()-barPx)/scale;
+                bodyTap=!hovering&&e.getEventTime()-lastPen>=500;
+                titleTap=titleBox.enabled&&!hovering&&e.getEventTime()-lastPen>=500&&
+                    tapX>=TitleBox.L&&tapX<=TitleBox.R&&tapY+camera.top>=TitleBox.T&&tapY+camera.top<=TitleBox.B;
+                margins.layout(page,camera,art.visibleHeight);
+                if(!hovering&&e.getEventTime()-lastPen>=500&&
+                    margins.begin(e.getX()/scale,(e.getY()-barPx)/scale,art.visibleHeight)){
+                    rub.armed=false;return;
+                }
                 rub.begin(e.getX()/scale,(e.getY()-barPx)/scale,e.getEventTime());
                 if(hovering || e.getEventTime()-lastPen<300 ||
                    !prefs.getBoolean("fingerErase",true))rub.armed=false;
                 return;
             }
             if(!tracking)return;
+            if(count!=1||Math.abs(e.getX()/scale-tapX)>18||Math.abs((e.getY()-barPx)/scale-tapY)>18)titleTap=bodyTap=false;
+            if(action==MotionEvent.ACTION_UP&&titleTap&&!two&&!rubbing){
+                stopGesture(false);rename(current);return;
+            }
             if(count>2){stopGesture(true);return;}
             if(count==2){
+                if(margins.dragging){stopGesture(true);return;}
+                margins.cancel();
                 if(rubbing){finish(true);rubbing=false;}
                 float x=e.getX(0)/scale,y=e.getY(0)/scale,u=e.getX(1)/scale,v=e.getY(1)/scale;
                 if(!two){
                     rub.armed=false;two=true;scroll.begin(y,v);
-                }else if(scroll.move(page,anchor,preview,y,v)){
+                }else if(scroll.move(page,anchor,preview,art.visibleHeight,y,v)){
                     if(!moving && action!=MotionEvent.ACTION_POINTER_UP)
                         overview.begin(page,anchor,art.visibleHeight,
                                 (x>W-340 && y<450) || (u>W-340 && v<450));
@@ -498,6 +623,25 @@ public final class Notebook extends Activity {
                 }
                 if(action==MotionEvent.ACTION_POINTER_UP)stopGesture(false);
                 return;
+            }
+            if(margins.active()){
+                float x=e.getX()/scale,y=(e.getY()-barPx)/scale;
+                if(margins.drag(x,y,page,anchor,preview,art.visibleHeight)){
+                    if(!moving)overview.begin(page,anchor,art.visibleHeight,true);
+                    moving=true;postInvalidateOnAnimation();
+                }
+                if(action==MotionEvent.ACTION_UP){
+                    boolean tap=margins.active()&&!moving;
+                    boolean bubble=margins.bubble();
+                    if(tap&&!bubble)margins.step(page,camera,art.visibleHeight);
+                    stopGesture(false);
+                    if(tap&&bubble){flush();openDocument();}
+                    else if(tap){wet.clear();remember();redraw();}
+                }
+                return;
+            }
+            if(action==MotionEvent.ACTION_UP&&bodyTap&&!two&&!rubbing){
+                stopGesture(false);typing.tap(tapX,tapY,e.getEventTime());return;
             }
             if(!two && (action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP)){
                 for(int j=0;j<e.getHistorySize();j++)
@@ -537,14 +681,14 @@ public final class Notebook extends Activity {
             boolean pen=isPen(e,i);
             if(down && pen){hovering=false;lastPen=e.getEventTime();button=-1;stopGesture(true);}
             if(down && e.getY(i)<barPx && !tracking && (pen || e.getPointerCount()==1)){
-                button=hitTool(e.getX(i)/scale,e.getY(i)/scale);
+                button=hitTool((e.getX(i)-barOffset)/barScale,e.getY(i)/barScale);
                 buttonPointer=e.getPointerId(i);pressTime=e.getEventTime();return true;
             }
             if(button>=0){
                 if(e.getPointerCount()>1)button=-1;
                 else if(up && buttonPointer==e.getPointerId(i)){
                     int pressed=button;button=-1;
-                    if(hitTool(e.getX(i)/scale,e.getY(i)/scale)==pressed)
+                    if(hitTool((e.getX(i)-barOffset)/barScale,e.getY(i)/barScale)==pressed)
                         toolTap(pressed,e.getEventTime()-pressTime>=650);
                     if(pen)wet.clear();
                 }

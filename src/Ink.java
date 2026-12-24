@@ -19,6 +19,16 @@ final class Ink {
     final float scale;
     private long[] points;
     BitSet targets; // non-null for a whole-stroke eraser command
+    String text;
+    int replaces=-1;
+    static Ink typed(String value,double left,double top,int width,int height,int prior){
+        Ink s=new Ink(false,2,left,top,1);
+        s.text=value;s.replaces=prior;
+        // Two corners are for the overview and navigation only.
+        s.add(16L<<40);
+        s.add((16L<<40)|((long)height<<24)|((long)width<<4));
+        return s;
+    }
     static Ink erase(){
         Ink s=new Ink(true);s.targets=new BitSet();return s;
     }
@@ -54,23 +64,41 @@ final class Ink {
     static final class Page {
         static final int PLAIN=0, DOTS=1, SQUARE=2;
         int grid = DOTS, cursor;
+        String markdownRef="";
         final ArrayList<Ink> strokes = new ArrayList<>();
         final BitSet hidden=new BitSet();
         // Fresh notes have one fixed width. Retain older stroke frames for explicit jumps.
         double startX,startY,endX;
+        // Extend in O(1) on pen lift. Only edits that can shrink the range require a rescan.
+        private double bottom=Double.NEGATIVE_INFINITY;
+        private boolean recalc;
+        double inkBottom(){
+            if(recalc){
+                bottom=Double.NEGATIVE_INFINITY;
+                for(int i=0;i<cursor;i++){
+                    Ink s=strokes.get(i);
+                    if(shown(i)&&!s.cut)bottom=Math.max(bottom,s.bottom());
+                }
+                recalc=false;
+            }
+            return bottom;
+        }
+        double limit(float height){return Math.max(startY,inkBottom()-height*.5);}
+        double clamp(double y,float height){return Math.min(limit(height),Math.max(startY,y));}
         private void includeFrame(Ink s){
-            if(s.cut)return;
+            if(s.cut||s.text!=null)return;
             // Older notes can have negative origins, far-right ink or saved zoom.
             startX=Math.min(startX,s.originX);
             startY=Math.min(startY,s.originY);
             endX=Math.max(endX,s.originX+Math.max(0,s.scale-1)*Paper.W);
         }
         void rebuild(){
-            hidden.clear();
+            hidden.clear();recalc=true;
             startX=startY=endX=0;
             for(int i=0;i<strokes.size();i++){
                 Ink s=strokes.get(i);
                 includeFrame(s);
+                if(i<cursor && s.replaces>=0)hidden.set(s.replaces);
                 if(i<cursor && s.targets!=null)hidden.or(s.targets);
             }
         }
@@ -82,7 +110,7 @@ final class Ink {
             nearbyCount=0;
             for(int i=cursor-1;i>=0;i--){
                 Ink s=strokes.get(i);
-                if(s.cut || hidden.get(i) || !v.visible(s,height))continue;
+                if(s.cut || s.text!=null || hidden.get(i) || !v.visible(s,height))continue;
                 if(nearbyCount==nearby.length)nearby=Arrays.copyOf(nearby,Math.max(128,nearbyCount*2));
                 nearby[nearbyCount++]=i;
             }
@@ -101,19 +129,24 @@ final class Ink {
         void commit(Ink stroke) {
             if (stroke.targets==null ? stroke.size==0 : stroke.targets.isEmpty()) return;
             strokes.subList(cursor, strokes.size()).clear();
+            if(stroke.replaces>=0){hidden.set(stroke.replaces);recalc=true;}
             if(stroke.targets!=null)hidden.or(stroke.targets);
             includeFrame(stroke);
             strokes.add(stroke); cursor++;
+            if(stroke.cut)recalc=true;
+            else bottom=Math.max(bottom,stroke.bottom());
         }
         Ink undo() {
             if(cursor==0)return null;
-            Ink a=strokes.get(--cursor);
+            Ink a=strokes.get(--cursor);recalc=true;
+            if(a.replaces>=0)hidden.clear(a.replaces);
             if(a.targets!=null)hidden.andNot(a.targets);
             return a;
         }
         Ink redo() {
             if(cursor>=strokes.size())return null;
-            Ink a=strokes.get(cursor++);
+            Ink a=strokes.get(cursor++);recalc=true;
+            if(a.replaces>=0)hidden.set(a.replaces);
             if(a.targets!=null)hidden.or(a.targets);
             return a;
         }
@@ -122,22 +155,41 @@ final class Ink {
 
     /** A completed page can be written while a new stroke is in progress. */
     static final class Snapshot {
-        static final int OLD = 0x50554e01, HEADER = 0x50554e02;
+        static final int OLD = 0x50554e01, HEADER = 0x50554e02, LINKED=0x50554e03;
         static final int MAX_RECORDS=200000, MAX_BYTES=64000000;
         final int grid, cursor;
         final Ink[] strokes;
         Snapshot(int grid, int cursor, Ink[] strokes) {
             this.grid=grid; this.cursor=cursor; this.strokes=strokes;
         }
-        void write(OutputStream file) throws IOException {
-            long bytes=20;
-            for(Ink s:strokes)bytes+=s.targets==null?24L+8L*s.size:8L+4L*s.targets.cardinality();
+        static boolean validRef(String name){
+            return name.endsWith(".md")&&name.length()>3&&!name.matches(".*[/\\\\:\\p{Cntrl}].*")
+                &&name.indexOf('\n')<0&&name.indexOf('\r')<0;
+        }
+        void write(OutputStream file) throws IOException {write(file,"");}
+        void write(OutputStream file,String reference) throws IOException {
+            byte[] ref=reference.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            if(ref.length>255||(ref.length>0&&!validRef(reference)))throw new IOException("Invalid Markdown reference");
+            long bytes=20+(ref.length==0?0:ref.length+1);
+            for(Ink s:strokes){
+                if(s.text!=null){
+                    if(ref.length==0)throw new IOException("Typed blocks require a Markdown reference");
+                    bytes+=36L+s.text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                }else bytes+=s.targets==null?24L+8L*s.size:8L+4L*s.targets.cardinality();
+            }
             if(strokes.length>MAX_RECORDS || bytes>MAX_BYTES)throw new IOException("Note too large");
             CRC32 check = new CRC32();
             DataOutputStream out = new DataOutputStream(new BufferedOutputStream(
                     new CheckedOutputStream(file, check), 32768));
-            out.writeInt(HEADER); out.writeInt(grid); out.writeInt(cursor); out.writeInt(strokes.length);
+            out.writeInt(ref.length==0?HEADER:LINKED); out.writeInt(grid); out.writeInt(cursor); out.writeInt(strokes.length);
             for (Ink stroke : strokes) {
+                if(stroke.text!=null){
+                    byte[] data=stroke.text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    out.writeInt(Integer.MIN_VALUE);out.writeInt(stroke.replaces);
+                    out.writeDouble(stroke.originX);out.writeDouble(stroke.originY);
+                    out.writeInt((int)x(stroke.at(1)));out.writeInt((int)y(stroke.at(1)));
+                    out.writeInt(data.length);out.write(data);continue;
+                }
                 if(stroke.targets!=null){
                     out.writeInt(0);out.writeInt(stroke.targets.cardinality());
                     for(int j=stroke.targets.nextSetBit(0);j>=0;j=stroke.targets.nextSetBit(j+1))out.writeInt(j);
@@ -148,6 +200,7 @@ final class Ink {
                 out.writeFloat(stroke.scale);
                 for (int i=0; i<stroke.size; i++) out.writeLong(stroke.at(i));
             }
+            if(ref.length>0){out.writeByte(ref.length);out.write(ref);}
             out.flush();
             out.writeInt((int)check.getValue()); out.flush();
         }
@@ -156,7 +209,7 @@ final class Ink {
             DataInputStream in = new DataInputStream(new CheckedInputStream(
                     new BufferedInputStream(file, 32768), check));
             int version=in.readInt();
-            if (version!=HEADER && version!=OLD) throw new IOException("Unknown file version");
+            if (version!=HEADER && version!=OLD && version!=LINKED) throw new IOException("Unknown file version");
             Page page = new Page();
             page.grid=in.readInt(); page.cursor=in.readInt(); int count=in.readInt();
             if (page.grid<0 || page.grid>2 || page.cursor<0 || page.cursor>count ||
@@ -164,7 +217,22 @@ final class Ink {
             long left=bytes-20;
             for(int i=0;i<count;i++) {
                 int signed=in.readInt(), n=Math.abs(signed);
-                if(signed==0 && version==HEADER){
+                if(signed==Integer.MIN_VALUE&&version==LINKED){
+                    int prior=in.readInt();double x=in.readDouble(),y=in.readDouble();
+                    int w=in.readInt(),h=in.readInt(),length=in.readInt();
+                    left-=36L+length;
+                    if(left<0||length<1||length>8192||prior< -1||prior>=i||
+                        (prior>=0&&(page.hidden.get(prior)||page.strokes.get(prior).text==null))||
+                        !(Math.abs(x)<=Viewport.LIMIT&&Math.abs(y)<=Viewport.LIMIT)||w<1||w>Paper.W||h<1||h>65000)
+                        throw new IOException("Invalid text block");
+                    byte[] data=new byte[length];in.readFully(data);
+                    String value=new String(data,java.nio.charset.StandardCharsets.UTF_8);
+                    if(!Arrays.equals(data,value.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                        throw new IOException("Invalid text encoding");
+                    if(prior>=0)page.hidden.set(prior);
+                    page.strokes.add(Ink.typed(value,x,y,w,h,prior));continue;
+                }
+                if(signed==0 && version!=OLD){
                     int length=in.readInt();
                     left-=8L+4L*length;
                     if(length<=0 || length>i || left<0)throw new IOException("Invalid eraser");
@@ -180,7 +248,7 @@ final class Ink {
                 left-=(version==OLD?4L:24L) + 8L*n;
                 if (n<=0 || left<0) throw new IOException("Broken stroke");
                 double x=0,y=0;float unit=1;
-                if(version==HEADER){
+                if(version!=OLD){
                     x=in.readDouble();y=in.readDouble();unit=in.readFloat();
                     if(!(Math.abs(x)<=Viewport.LIMIT && Math.abs(y)<=Viewport.LIMIT &&
                        unit>=1f/Viewport.MAX && unit<=1f/Viewport.MIN))throw new IOException("Invalid stroke origin");
@@ -193,6 +261,14 @@ final class Ink {
                     s.add(p);
                 }
                 page.strokes.add(s);
+            }
+            if(version==LINKED){
+                int size=in.readUnsignedByte();
+                if(left!=1+size)throw new IOException("Broken Markdown reference");
+                byte[] data=new byte[size];in.readFully(data);left=0;
+                page.markdownRef=new String(data,java.nio.charset.StandardCharsets.UTF_8);
+                if(!validRef(page.markdownRef)||!java.util.Arrays.equals(data,page.markdownRef.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                    throw new IOException("Invalid Markdown reference");
             }
             int value=(int)check.getValue();
             if (left!=0 || in.readInt()!=value || in.read()!=-1) throw new IOException("Damaged page");
