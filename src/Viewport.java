@@ -21,11 +21,33 @@ final class Viewport {
             Ink s=page.strokes.get(i);
             if(s.cut || !page.shown(i))continue;
             long last=s.at(s.size-1);
-            navigate(page,s.originX+Ink.x(last)*s.scale-Paper.W/2.0,
+            navigate(page,Math.floor((s.originX+Ink.x(last)*s.scale)/Paper.W)*Paper.W,
                 s.originY+Ink.y(last)*s.scale-height/2.0);
             return true;
         }
         return false;
+    }
+    // On older wide notes, repeated Find ink jumps to the next occupied strip.
+    // Keep legacy coordinates and erase indices intact without enabling horizontal drags.
+    boolean nextStrip(Ink.Page page,float height){
+        if(page.startX==0&&page.endX==0)return findInk(page,height);
+        double next=Double.POSITIVE_INFINITY,first=Double.POSITIVE_INFINITY;
+        double nextY=0,firstY=0;
+        for(int i=page.cursor-1;i>=0;i--){
+            Ink s=page.strokes.get(i);
+            if(s.cut||!page.shown(i))continue;
+            double l=Math.floor((s.left()+Ink.PEN_PAD*s.scale)/Paper.W)*Paper.W;
+            double r=Math.floor((s.right()-Ink.PEN_PAD*s.scale)/Paper.W)*Paper.W;
+            for(double col=l;col<=r;col+=Paper.W){
+                double x=Math.max(page.startX,Math.min(page.endX,col));
+                if(x<first){first=x;firstY=s.top();}
+                if(x>left&&x<next){next=x;nextY=s.top();}
+            }
+        }
+        if(!Double.isFinite(first))return false;
+        if(Double.isFinite(next))navigate(page,next,nextY-height/2);
+        else navigate(page,first,firstY-height/2);
+        return true;
     }
     double docX(float x){return left+x/(double)zoom;}
     double docY(float y){return top+y/(double)zoom;}

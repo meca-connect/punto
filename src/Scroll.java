@@ -1,20 +1,18 @@
 package mx.punto;
 
-/** Two fingers moving together. A changing distance alone never changes scale or scrolls. */
+/** Two fingers move one continuous strip. Only their vertical travel matters. */
 final class Scroll {
-    private float ax,ay,bx,by;
-    private int axis;
-    void begin(float x,float y,float u,float v){ax=x;ay=y;bx=u;by=v;axis=0;}
-    boolean move(Ink.Page page,Viewport from,Viewport to,float x,float y,float u,float v){
-        float dx1=x-ax,dy1=y-ay,dx2=u-bx,dy2=v-by;
-        float dx=(dx1+dx2)/2,dy=(dy1+dy2)/2;
-        if(axis==0){
-            if(Math.max(Math.abs(dx),Math.abs(dy))<16)return false;
-            if(dx1*dx2+dy1*dy2<=0)return false;
-            axis=Math.abs(dx)>Math.abs(dy)*1.45f?1:2;
+    private float first,second;
+    private boolean active;
+    void begin(float y,float v){first=y;second=v;active=false;}
+    boolean move(Ink.Page page,Viewport from,Viewport to,float y,float v){
+        float a=y-first,b=v-second,dy=(a+b)*0.5f;
+        if(!active){
+            if(Math.abs(dy)<16||a*b<=0)return false;
+            active=true;
         }
-        double lastX=to.left,lastY=to.top;
-        to.navigate(page,from.left-(axis==1?dx:0),from.top-(axis==2?dy:0));
-        return lastX!=to.left || lastY!=to.top;
+        double previous=to.top;
+        to.set(from.left,Math.max(page.startY,from.top-dy),1);
+        return to.top!=previous;
     }
 }

@@ -122,8 +122,10 @@ public final class Notebook extends Activity {
             position(current,page,camera);
             art.title=prefs.getString("name."+current,"");
         }
+        boolean foundInk;
         void goToStart(){
-            camera.navigate(page,page.startX,page.startY);
+            foundInk=false;
+            camera.navigate(page,0,page.startY);
             wet.clear();remember();redraw();
         }
         void openDocument(){
@@ -133,11 +135,14 @@ public final class Notebook extends Activity {
             panel.show();
         }
         void findInk(){
-            if(!camera.findInk(page,art.visibleHeight)){note("No ink in this note");return;}
+            boolean found=foundInk?camera.nextStrip(page,art.visibleHeight):camera.findInk(page,art.visibleHeight);
+            if(!found){note("No ink in this note");return;}
+            foundInk=true;
             wet.clear();remember();redraw();
         }
         void switchTo(int n){
             if(n==current)return;
+            foundInk=false;
             flush();remember();wet.clear();
             if(n==0){
                 if(total>=999999)return;
@@ -245,7 +250,7 @@ public final class Notebook extends Activity {
         }
         boolean dirty;
         void changed(){
-            actions.edited(current);
+            foundInk=false;actions.edited(current);
             overview.changed();saveLater();
         }
         void saveLater(){
@@ -309,8 +314,7 @@ public final class Notebook extends Activity {
                         movingGrid.getShader().setLocalMatrix(patternMatrix);
                         c.drawRect(0,0,getWidth(),ink.getHeight(),movingGrid);
                     }
-                    c.translate(preview.x(camera.left)*scale,preview.y(camera.top)*scale);
-                    c.scale(preview.zoom/camera.zoom,preview.zoom/camera.zoom);
+                    c.translate(0,preview.y(camera.top)*scale);
                     tiles.draw(c,0);c.restore();
                     overview.draw(c,preview,barPx,scale);
                 } else {
@@ -485,8 +489,8 @@ public final class Notebook extends Activity {
                 if(rubbing){finish(true);rubbing=false;}
                 float x=e.getX(0)/scale,y=e.getY(0)/scale,u=e.getX(1)/scale,v=e.getY(1)/scale;
                 if(!two){
-                    rub.armed=false;two=true;scroll.begin(x,y,u,v);
-                }else if(scroll.move(page,anchor,preview,x,y,u,v)){
+                    rub.armed=false;two=true;scroll.begin(y,v);
+                }else if(scroll.move(page,anchor,preview,y,v)){
                     if(!moving && action!=MotionEvent.ACTION_POINTER_UP)
                         overview.begin(page,anchor,art.visibleHeight,
                                 (x>W-340 && y<450) || (u>W-340 && v<450));

@@ -127,29 +127,38 @@ final class Check extends Paper {
         Scroll scroll=new Scroll();
         Viewport from=new Viewport(),to=new Viewport();
         Ink.Page bounds=new Ink.Page();
-        scroll.begin(100,100,200,100);
-        assert !scroll.move(bounds,from,to,150,100,250,100);
-        assert scroll.move(bounds,from,to,10,100,110,100) && to.left==90;
-        assert scroll.move(bounds,from,to,150,100,250,100) && to.left==0;
-        scroll.begin(100,100,200,100);
-        assert !scroll.move(bounds,from,to,100,150,200,150);
+        scroll.begin(100,100);
+        assert !scroll.move(bounds,from,to,100,100);
+        assert !scroll.move(bounds,from,to,150,150);
         to.navigate(bounds,9999999,9999999);
-        assert to.left+W==5*W && to.top==9999999;
-        from.set(420,3200,1);
+        assert to.left==0 && to.top==9999999;
         for(int i=0;i<50;i++){
-            scroll.begin(100,100,200,100);
-            assert !scroll.move(bounds,from,to,103,107,204,108);
-            assert !scroll.move(bounds,from,to,60,100,270,100);
-            assert !scroll.move(bounds,from,to,100,180,200,100);
-            assert scroll.move(bounds,from,to,105,180,202,200);
-            assert to.left==420 && to.top==3110 && to.zoom==1;
-            assert scroll.move(bounds,from,to,299,190,410,210);
-            assert to.left==420 && to.top==3100;
-            scroll.begin(100,100,200,100);
-            assert scroll.move(bounds,from,to,50,95,150,90);
-            assert to.left==470 && to.top==3200 && to.zoom==1;
+            from.set(0,3200,1);to.copy(from);
+            scroll.begin(100,100);
+            assert !scroll.move(bounds,from,to,107,108);
+            assert !scroll.move(bounds,from,to,60,140);
+            assert !scroll.move(bounds,from,to,180,100);
+            assert scroll.move(bounds,from,to,180,200);
+            assert to.left==0 && to.top==3110 && to.zoom==1;
+            assert scroll.move(bounds,from,to,190,210);
+            assert to.left==0 && to.top==3100;
+            assert scroll.move(bounds,from,to,0,0);
+            assert to.left==0 && to.top==3300;
+            scroll.begin(100,100);
+            assert !scroll.move(bounds,from,to,95,90);
         }
         assert !to.findInk(new Ink.Page(),1750);
+        Ink.Page legacy=new Ink.Page();
+        for(int x:new int[]{0,2*W,4*W}){
+            from.set(x,300,1);
+            Ink ink=new Ink(false,from);ink.input(68,80,.5f,true);legacy.commit(ink);
+        }
+        legacy=load(bytes(legacy));
+        assert to.findInk(legacy,1748)&&to.visible(legacy.strokes.get(2),1748);
+        from.copy(to);scroll.begin(500,600);
+        assert scroll.move(legacy,from,to,300,400)&&to.left==from.left;
+        assert to.nextStrip(legacy,1748)&&to.visible(legacy.strokes.get(0),1748);
+        assert to.nextStrip(legacy,1748)&&to.visible(legacy.strokes.get(1),1748);
         Rub rub=new Rub();
         rub.begin(42,51,0);
         assert !rub.push(105,51,60) && !rub.push(42,58,100) && rub.push(100,50,190);
@@ -197,7 +206,7 @@ final class Check extends Paper {
         Ink.Page prior=load(old.array());
         assert prior.grid==2 && prior.cursor==1 && prior.strokes.get(0).scale==1;
         assert load(bytes(prior)).strokes.get(0).at(0)==40L<<40;
-        System.out.println("PASS: fixed two-finger scroll, find ink, v1 compatibility, legacy scaling, rub recognition, cancelled and multi-stroke erase history");
+        System.out.println("PASS: vertical-only two-finger scroll, find ink, v1 compatibility, legacy scaling, rub recognition, cancelled and multi-stroke erase history");
     }
     void actions() throws Exception {
         UpdateQueue queue=new UpdateQueue();

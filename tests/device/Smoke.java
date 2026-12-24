@@ -54,7 +54,7 @@ final class Smoke {
                 check(s.camera.left==0 && s.camera.top==0,"new note origin");
                 s.overview.begin(s.page,s.camera,1748,false);
                 check(s.overview.x(0)==Overview.PAD && s.overview.y(0)==Overview.PAD &&
-                    Math.abs(s.overview.x(5*Paper.W)-(Overview.WIDTH-Overview.PAD))<0.01,"map frame");
+                    s.page.endX==0 && s.overview.x(Paper.W)<=Overview.WIDTH-Overview.PAD+1,"vertical map frame");
                 for(int i=0;i<8;i++){
                     event(ACTION_DOWN,1,1200,600);
                     event(ACTION_POINTER_DOWN|256,1,1200,600,1200,800);
@@ -62,7 +62,14 @@ final class Smoke {
                     event(ACTION_POINTER_UP|256,1,100,600,100,800);
                     event(ACTION_UP,1,100,600);
                 }
-                check(s.camera.left==4*Paper.W && s.camera.top==0,"right boundary");
+                check(s.camera.left==0 && s.camera.top==0 && !s.moving,"sideways swipes ignored");
+                event(ACTION_DOWN,1,1200,600);
+                event(ACTION_POINTER_DOWN|256,1,1200,600,1200,800);
+                event(ACTION_MOVE,1,100,450,100,650);
+                check(s.moving&&s.preview.left==0&&s.preview.top==150,"diagonal preview stays vertical");
+                event(ACTION_POINTER_UP|256,1,100,450,100,650);
+                event(ACTION_UP,1,100,450);
+                check(s.camera.left==0&&s.camera.top==150,"diagonal release stays vertical");
                 s.goToStart();
                 check(s.camera.top==0 && s.camera.left==0,"back to start");
                 // Simulate an older note with strokes outside the new bounds.

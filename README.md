@@ -1,4 +1,4 @@
-# Punto 0.7.0 · Handwriting for the Supernote Nomad
+# Punto 0.7.1 · Handwriting for the Supernote Nomad
 
 Punto is a handwriting app for the Supernote Nomad. It uses a Rust pen filter and a native Android interface. Write offline, or connect a ChatGPT plan to turn a note into a short summary and a checklist.
 
@@ -12,14 +12,14 @@ Open the list icon and choose **Connect** for automatic summaries. Handwriting w
 
 ## Canvas
 
-New notes start at (0, 0) in the upper-left corner. Each canvas is five screen widths across and grows downward as you scroll. Punto remembers your position and opens at a fixed scale. Older notes keep enough space to reach writing outside the new edges.
+Each new note is one screen wide. Write down the canvas and scroll vertically with two fingers. Punto remembers your position and uses a fixed scale. On older wide notes, use **Find ink** repeatedly to reach writing from earlier horizontal positions. The saved strokes keep their original coordinates.
 
 ## Controls
 
 | Gesture or button | Result |
 | --- | --- |
 | Pen | Write with a pressure-sensitive fine tip. |
-| Two fingers together | Scroll vertically or horizontally. The first movement selects the axis. Pinching leaves scale unchanged. |
+| Two fingers together | Scroll up or down. Diagonal drags move only vertically. Pinching leaves scale unchanged. |
 | Miniature overview | Appears while scrolling. Gray marks show the ink in the note. The black outline follows your screen. Lift to hide it. |
 | Eraser | Remove entire strokes you cross. Tap Pen to return. A reported eraser tip or held stylus button also works. |
 | Quick one-finger rub | Move back, forward and back across the ink within 0.65 seconds. Lift to commit. A second finger cancels it. One Undo restores the entire pass. |
@@ -62,6 +62,6 @@ Autosave queues completed strokes after 220 ms of inactivity and on pause or not
 ## Windows
 
 * **Install on Nomad.cmd** checks the APK checksum and device model, then updates and opens Punto. Connect only the Nomad by USB and enable Sideloading in Settings. Use the original project with its signing key for updates.
-* **Try on Windows.cmd** runs a disposable scratchpad. Drag to write, right-drag to erase, use the wheel for vertical travel and Shift + wheel for horizontal. Its tests use the same Rust input code and Java model. Closing discards the scratchpad.
+* **Try on Windows.cmd** runs a disposable scratchpad. Drag to write, right-drag to erase, and use the wheel for vertical travel. Its tests use the same Rust input code and Java model. Closing discards the scratchpad.
 
 See [the handoff](HANDOFF.md) for the current milestone and [engineering notes](NOTES.md) for source builds, device tests and limits. The source archive excludes the toolchain and local signing credentials.

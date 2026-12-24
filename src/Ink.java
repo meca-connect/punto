@@ -12,6 +12,7 @@ final class Ink {
     static float y(long p) { return ((p >>> 20) & 0xfffffL) / 16f; }
     static float width(long p) { return (p >>> 40) / 8f; }
 
+    static final float PEN_PAD=5.5f;
     final boolean cut;
     // A stroke's own small coordinate frame avoids precision loss far from home.
     final double originX,originY;
@@ -44,7 +45,7 @@ final class Ink {
     private void add(long p) {
         if (points.length == size) points = Arrays.copyOf(points, size * 2);
         points[size++] = p;
-        float pad = (cut ? 33f : 2.5f) + 3;
+        float pad = cut ? 36f : PEN_PAD;
         l = Math.min(l, x(p)-pad); t = Math.min(t, y(p)-pad);
         r = Math.max(r, x(p)+pad); b = Math.max(b, y(p)+pad);
     }
@@ -55,8 +56,8 @@ final class Ink {
         int grid = DOTS, cursor;
         final ArrayList<Ink> strokes = new ArrayList<>();
         final BitSet hidden=new BitSet();
-        static final int MAX_LEFT=4*Paper.W; // five screens including the visible one
-        double startX,startY,endX=MAX_LEFT;
+        // Fresh notes have one fixed width. Retain older stroke frames for explicit jumps.
+        double startX,startY,endX;
         private void includeFrame(Ink s){
             if(s.cut)return;
             // Older notes can have negative origins, far-right ink or saved zoom.
@@ -66,7 +67,7 @@ final class Ink {
         }
         void rebuild(){
             hidden.clear();
-            startX=startY=0;endX=MAX_LEFT;
+            startX=startY=endX=0;
             for(int i=0;i<strokes.size();i++){
                 Ink s=strokes.get(i);
                 includeFrame(s);

@@ -1,8 +1,8 @@
-# Punto 0.7.0 handoff
+# Punto 0.7.1 handoff
 
 ## Current milestone
 
-A distraction-free handwriting notebook for Supernote Nomad. Writing remains usable offline. The only assistant surface on the canvas is the black list button. It opens the current note's summary and checklist. Keep the canvas free of chat, answer overlays, calculator, tables and sharing controls.
+A distraction-free handwriting notebook for Supernote Nomad. One screen wide, vertical scroll only. Two fingers move the canvas. Diagonal drags cannot shift it sideways. Writing remains usable offline. The only assistant surface on the canvas is the black list button. It opens the current note's summary and checklist. Keep the canvas free of chat, answer overlays, calculator, tables and sharing controls.
 
 | Handwritten mark | Intended result |
 | --- | --- |
@@ -15,9 +15,9 @@ Check off a task to move it below open actions. Tap its text or a highlight to r
 
 ## Last verified
 
-- The signed 0.7.0 APK, version code 14, installed in place on a Supernote Nomad. The installed SHA-256 matched the local artifact. The app launched and the firmware accepted the pen overlay requests.
-- The desktop checks passed for input filtering, vector erasing, undo and redo, scrolling, save and restore, corruption handling, crop coverage and update deadlines. Both packaged ARM libraries matched the host filter on 1,200 samples each.
-- All four isolated device stages passed. They covered pen gestures, deletion and restoration, a dense 10,000-stroke fixture, two separate notes, cropped off-screen ink, offline handling, automatic scheduling, marked items, priority, Markdown-only answers, archive behavior and checkbox persistence.
+- The signed 0.7.1 APK, version code 15, installed in place on a Supernote Nomad. The installed SHA-256 matched the local artifact. The app launched and the firmware accepted the pen overlay requests.
+- Legacy wide notes retain their stroke coordinates. Repeated Find ink jumps across occupied strips. The desktop checks passed for input filtering, vector erasing, undo and redo, scrolling, save and restore, corruption handling, crop coverage and update deadlines. Both packaged ARM libraries matched the host filter on 1,200 samples each.
+- All four isolated device stages passed. They covered horizontal swipe rejection, diagonal drags with a fixed horizontal origin, pen gestures, deletion and restoration, a dense 10,000-stroke fixture, two separate notes, cropped off-screen ink, offline handling, automatic scheduling, marked items, priority, Markdown-only answers, archive behavior and checkbox persistence.
 - Device tests used synthetic ink and simulated recognition replies. They do not establish handwriting accuracy, account-specific model availability or actual response time. The five-second pause precedes network processing.
 
 ## Next field test

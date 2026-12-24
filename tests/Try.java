@@ -71,8 +71,7 @@ public final class Try extends JPanel {
         addMouseWheelListener(e->{
             if(stroke!=null)return;
             float travel=e.getWheelRotation()*120;
-            art.view.navigate(page(),art.view.left+(e.isShiftDown()?travel:0),
-                    art.view.top+(e.isShiftDown()?0:travel));
+            art.view.navigate(page(),0,art.view.top+travel);
             redraw();
         });
         redraw();
