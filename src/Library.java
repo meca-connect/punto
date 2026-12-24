@@ -1,6 +1,7 @@
 package mx.punto;
 
 import android.app.Dialog;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.os.Bundle;
@@ -52,10 +53,8 @@ final class Library extends Dialog {
                 pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeWidth(5);pen.setStyle(Paint.Style.STROKE);
                 if(description.equals("Archive")){
                     c.drawRect(-26,-21,26,-8,pen);c.drawRect(-22,-8,22,23,pen);c.drawLine(-6,3,6,3,pen);
-                }else if(description.equals("Find ink")){
-                    c.drawCircle(-5,-5,18,pen);c.drawLine(8,8,24,24,pen);
                 }else{
-                    c.drawLine(-22,0,21,0,pen);c.drawLine(-22,0,-3,-19,pen);c.drawLine(-22,0,-3,19,pen);
+                    c.drawCircle(-5,-5,18,pen);c.drawLine(8,8,24,24,pen);
                 }
                 c.restore();
             }
@@ -70,11 +69,18 @@ final class Library extends Dialog {
         sheet.feed().listener=()->{if(!closed&&markdown)display(true);};
     }
     ListView documents;
+    AlertDialog confirmation;
+    private void remove(int id){
+        if(closed||id<=0||sheet.deleted(id)||sheet.trashed(id)!=trash||
+            (confirmation!=null&&confirmation.isShowing()))return;
+        confirmation=sheet.confirmDelete(id,()->{if(!closed)display(false);},
+            trash?null:()->{dismiss();sheet.rename(id);});
+    }
     void display(boolean md){
         markdown=md;root.removeAllViews();
         LinearLayout top=new LinearLayout(getContext());top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(px(32),0,px(32),0);
-        icon(top,"Back",()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
+        new PanelIcon(top,px(112),PanelIcon.Mark.BACK,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
         if(trash)top.addView(label("Archive",47,true),px(280),px(120));
         else{
             tab(top,"Scrolls",!md,()->display(false));
@@ -111,15 +117,15 @@ final class Library extends Dialog {
                 public long getItemId(int i){return ids.get(i);}
                 public View getView(int i,View recycled,ViewGroup parent){
                     TextView v=recycled instanceof TextView?(TextView)recycled:label("",31,false);
-                    v.setGravity(Gravity.START);v.setTypeface(Typeface.MONOSPACE);
+                    v.setGravity(Gravity.START);v.setTypeface(Typeface.DEFAULT);
                     v.setPadding(px(64),px(42),px(64),px(42));v.setLineSpacing(px(5),1);
-                    v.setText(sheet.feed().markdown(ids.get(i)));return v;
+                    v.setText(Markdown.render(sheet.feed().markdown(ids.get(i)),px(31)));return v;
                 }
             });
             list.setOnItemClickListener((p,v,i,id)->{dismiss();sheet.switchTo((int)id);});
             root.addView(list,new LinearLayout.LayoutParams(-1,0,1));return;
         }
-        if(trash)root.addView(label("Tap to restore   /   Hold to delete",32,false),-1,px(94));
+        if(trash)root.addView(label("Hold to restore    /    × to delete",32,false),-1,px(94));
         GridView grid=new GridView(getContext());
         grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(px(390));grid.setHorizontalSpacing(px(36));grid.setVerticalSpacing(px(34));
         grid.setPadding(px(42),0,px(42),px(40));grid.setClipToPadding(false);
@@ -133,16 +139,7 @@ final class Library extends Dialog {
                 c.bind(getItem(position));return c;
             }
         });
-        grid.setOnItemClickListener((p,v,index,id)->{
-            dismiss();
-            if(trash)sheet.restoreNote((int)id);
-            else sheet.switchTo((int)id);
-        });
-        grid.setOnItemLongClickListener((p,v,index,id)->{
-            if(trash){dismiss();sheet.deleteArchived((int)id);return true;}
-            if(id==0)return true;
-            dismiss();sheet.rename((int)id);return true;
-        });
+        // Each card owns its tap and hold targets. A grid scroll cancels both.
         root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
     }
     private final class Card extends View {
@@ -150,13 +147,60 @@ final class Library extends Dialog {
         volatile int id=-1;
         Bitmap image;
         String name;
-        Card(){super(Library.this.getContext());}
+        static final int HOLD_MS=550;
+        Card(){
+            super(Library.this.getContext());
+            setOnClickListener(v->{if(!trash&&!closed){dismiss();sheet.switchTo(id);}});
+            setOnLongClickListener(v->{
+                if(id<=0||closed)return false;
+                if(trash){dismiss();sheet.restoreNote(id);}else remove(id);
+                return true;
+            });
+        }
+        float downX,downY;
+        long downTime;
+        boolean active,deleteTarget;
+        final Runnable held=()->{
+            if(active&&!deleteTarget&&isShown()){
+                active=false;performLongClick();
+            }
+        };
+        private void cancelPress(){removeCallbacks(held);active=false;}
+        private boolean overDelete(float x,float y){
+            return trash&&x>=getWidth()-px(108)&&y>=getHeight()-px(100)&&x<getWidth()&&y<getHeight();
+        }
+        @Override protected void onDetachedFromWindow(){cancelPress();super.onDetachedFromWindow();}
+        @Override public boolean onTouchEvent(MotionEvent event){
+            float x=event.getX(),y=event.getY();
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    cancelPress();active=true;downX=x;downY=y;downTime=event.getEventTime();
+                    deleteTarget=overDelete(x,y);
+                    if(!deleteTarget&&id>0)postDelayed(held,HOLD_MS);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:
+                    cancelPress();return true;
+                case MotionEvent.ACTION_MOVE:case MotionEvent.ACTION_UP:
+                    if(!active)return true;
+                    if(Math.abs(x-downX)>px(28)||Math.abs(y-downY)>px(28)||overDelete(x,y)!=deleteTarget){
+                        cancelPress();return true;
+                    }
+                    if(event.getActionMasked()==MotionEvent.ACTION_UP){
+                        cancelPress();
+                        if(deleteTarget)remove(id);
+                        else if(id>0&&event.getEventTime()-downTime>=HOLD_MS)performLongClick();
+                        else performClick();
+                    }
+                    return true;
+                default:return true;
+            }
+        }
         @Override protected void onMeasure(int w,int h){setMeasuredDimension(MeasureSpec.getSize(w),Math.round(1.46f*MeasureSpec.getSize(w)));}
         void bind(final int n){
             if(id==n)return;
-            id=n;image=null;
+            cancelPress();id=n;image=null;
             name=sheet.nameOf(n);
-            setContentDescription(n==0?"New scroll":name);
+            setContentDescription(n==0?"New scroll":trash?name+", hold to restore":name+", hold to rename or delete");
             invalidate();
             if(n==0||closed)return;
             thumbnails.execute(()->{
@@ -198,7 +242,10 @@ final class Library extends Dialog {
                 String nameShown=android.text.TextUtils.ellipsize(name,new android.text.TextPaint(p),
                     w-125,android.text.TextUtils.TruncateAt.END).toString();
                 c.drawText(nameShown,26,h-34,p);
-                if(id==sheet.current)c.drawCircle(w-40,h-44,10,p);
+                if(trash){
+                    p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(5);
+                    c.drawLine(w-68,h-62,w-36,h-30,p);c.drawLine(w-68,h-30,w-36,h-62,p);
+                }else if(id==sheet.current)c.drawCircle(w-40,h-44,10,p);
             }
             c.restore();
         }

@@ -158,6 +158,7 @@ final class PanelSmoke {
                     feed.pending.now(2,0);feed.start();waitFor(2);
                 }else if(phase==2){
                     ok(stub.requests==2&&feed.pending.isEmpty()&&feed.errors.isEmpty(),"unchanged note check");
+                    ok("Update".contentEquals(panel.updateButton.getContentDescription()),"refresh icon");
                     panel.updateButton.performClick();waitFor(3);
                 }else{
                     ok(stub.requests==3&&stub.singleNotes==1&&feed.enabled(1)&&panel.text().contains("[x]")&&!panel.text().contains("Fixture A"),"scoped refresh");
@@ -173,6 +174,14 @@ final class PanelSmoke {
                     panel.dismiss();
                     Library library=new Library(a,sheet);library.show();library.display(true);
                     android.widget.ListView list=library.documents;
+                    android.widget.TextView preview=(android.widget.TextView)list.getAdapter().getView(0,null,list);
+                    android.text.Spanned rendered=(android.text.Spanned)preview.getText();
+                    String visible=rendered.toString();
+                    ok(visible.contains("Fixture B")&&visible.contains("☑")&&visible.contains("☐")&&
+                        visible.contains("Marked text")&&!visible.contains("##")&&!visible.contains("**")&&
+                        !visible.contains("[x]")&&rendered.getSpans(0,visible.length(),android.text.style.StyleSpan.class).length>=3,
+                        "render Markdown in combined view");
+                    ok(feed.markdown(2).contains("## Summary")&&feed.markdown(2).contains("[x]"),"source remains Markdown");
                     ok(list.getCount()==1&&list.getItemIdAtPosition(0)==2,"empty scroll filtered");
                     feed.saveScan(1,ActionPages.blank().put("summary","Other").put("updated",1L));
                     library.display(true);

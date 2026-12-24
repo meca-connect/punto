@@ -250,18 +250,26 @@ public final class Notebook extends Activity {
             actions.unsubscribe(id);
             note("Archived");
         }
-        void deleteArchived(int id){
-            if(!trashed(id)||deleted(id)||id==current)return;
-            new AlertDialog.Builder(Notebook.this).setTitle("Delete “"+nameOf(id)+"” permanently?")
+        AlertDialog confirmDelete(int id,Runnable refresh,Runnable renameAction){
+            boolean archived=trashed(id);
+            AlertDialog.Builder dialog=new AlertDialog.Builder(Notebook.this)
+                .setTitle("Delete “"+nameOf(id)+"” permanently?")
                 .setMessage("Removes handwriting, Markdown and history from Hitch Scroll. Exported copies stay in their folders.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{
-                    if(!trashed(id)||id==current)return;
-                    prefs.edit().putBoolean("deleted."+id,true).putInt("lastId",total)
+                    if(id<=0||id>total||deleted(id)||trashed(id)!=archived)return;
+                    flush();
+                    if(disk.error){disk.kick();note("Save pending. Try again when saved.");return;}
+                    if(id==current)switchTo(newest(id));
+                    if(id==current){note("Could not switch scrolls. Nothing was deleted.");return;}
+                    prefs.edit().putBoolean("deleted."+id,true).putBoolean("trash."+id,true).putInt("lastId",total)
                         .remove("box."+id).remove("name."+id).remove("cam."+id+".x").remove("cam."+id+".y")
                         .remove("cam."+id+".z").apply();
                     actions.purge(id);
                     disk.purge(id,()->note("Scroll deleted"));
-                }).show();
+                    if(refresh!=null)refresh.run();
+                });
+            if(renameAction!=null)dialog.setNeutralButton("Rename",(d,w)->renameAction.run());
+            return dialog.show();
         }
         void restoreNote(int id){
             if(deleted(id))return;
@@ -469,7 +477,7 @@ public final class Notebook extends Activity {
                 return;
             }
             if(id==PLUS){switchTo(0);return;}
-            if(id==ARCHIVE){archive(current);return;}
+            if(id==ARCHIVE){if(longTap)confirmDelete(current,null,null);else archive(current);return;}
             if(readError)return;
             if(id==PEN || id==RUBBER) {
                 eraser=id==RUBBER;

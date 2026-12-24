@@ -20,7 +20,8 @@ final class SummaryPanel extends Dialog {
     final Notebook.Sheet sheet;
     final PlanHttp http;
     PlanLogin login;
-    TextView status,updateButton,more,title;
+    TextView status,title;
+    PanelIcon updateButton;
     boolean showAccount;
     final HashSet<String> expanded=new HashSet<>();
     LinearLayout thread;
@@ -45,15 +46,6 @@ final class SummaryPanel extends Dialog {
         LinearLayout l=new LinearLayout(getContext());l.setGravity(Gravity.CENTER_VERTICAL);
         parent.addView(l,-1,px(height));return l;
     }
-    TextView button(LinearLayout bar,String text,int weight,boolean dark,View.OnClickListener click){
-        TextView v=label(text,31,true);v.setGravity(Gravity.CENTER);v.setOnClickListener(click);
-        GradientDrawable box=new GradientDrawable();box.setColor(dark?Color.BLACK:Color.WHITE);
-        box.setCornerRadius(px(14));box.setStroke(px(2),Color.BLACK);
-        v.setBackground(box);v.setTextColor(dark?Color.WHITE:Color.BLACK);
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,weight);
-        params.setMargins(px(6),px(8),px(6),px(8));bar.addView(v,params);
-        return v;
-    }
     void browser(String uri){
         try{owner.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(uri)));}
         catch(ActivityNotFoundException e){status.setText("Browser unavailable.");}
@@ -64,26 +56,26 @@ final class SummaryPanel extends Dialog {
         super.onCreate(state);
         feed=owner.actions;id=sheet.current;
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.WHITE);root.setPadding(px(52),px(28),px(52),px(24));
+        root.setBackgroundColor(Color.WHITE);root.setPadding(px(32),px(19),px(32),px(24));
         LinearLayout top=row(root,112);
-        button(top,"←",1,false,v->dismiss()).setContentDescription("Back");
+        new PanelIcon(top,px(112),PanelIcon.Mark.BACK,this::dismiss);
         title=label(sheet.nameOf(id),44,true);title.setPadding(px(24),0,0,0);
         title.setSingleLine(true);title.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(title,new LinearLayout.LayoutParams(0,-1,6));
-        more=button(top,"More",2,false,v->options());
-        View rule=new View(getContext());rule.setBackgroundColor(Color.BLACK);root.addView(rule,-1,px(3));
-        scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
-        thread.setOrientation(LinearLayout.VERTICAL);scroll.addView(thread);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout base=row(root,108);
-        status=label("",29,false);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
-        status.setOnClickListener(v->{if(owner.wifi.warning())owner.wifi.settings();});
-        updateButton=button(base,"Update",3,false,v->{
+        updateButton=new PanelIcon(top,px(112),PanelIcon.Mark.UPDATE,()->{
             if(busy||login==null)return;
             if(!PlanLogin.signedIn(login.vault.current()))accounts();
             else if(!feed.enabled(id))feed.unpause(id);
             else feed.refresh(id);
         });
+        new PanelIcon(top,px(112),PanelIcon.Mark.MORE,this::options);
+        View rule=new View(getContext());rule.setBackgroundColor(Color.BLACK);root.addView(rule,-1,px(3));
+        scroll=new ScrollView(getContext());thread=new LinearLayout(getContext());
+        thread.setOrientation(LinearLayout.VERTICAL);thread.setPadding(px(20),0,px(20),0);scroll.addView(thread);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout base=row(root,108);
+        status=label("",29,false);status.setPadding(px(24),0,px(24),0);base.addView(status,new LinearLayout.LayoutParams(0,-1,7));
+        status.setOnClickListener(v->{if(owner.wifi.warning())owner.wifi.settings();});
         setContentView(root);
         feed.listener=()->{if(!disposed)render(false);};
         render(true);
@@ -126,8 +118,9 @@ final class SummaryPanel extends Dialog {
         String title=sheet.nameOf(id)+(history?" - History":"");
         String md=history?feed.historyMarkdown(id):text();
         ScrollView sc=new ScrollView(getContext());
-        TextView raw=label(md,31,false);
-        raw.setPadding(px(42),px(30),px(42),px(30));raw.setTypeface(Typeface.MONOSPACE);
+        TextView raw=label("",31,false);
+        raw.setText(Markdown.render(md,px(31)));raw.setLineSpacing(px(5),1);
+        raw.setPadding(px(42),px(30),px(42),px(30));raw.setTypeface(Typeface.DEFAULT);
         raw.setTextIsSelectable(true);sc.addView(raw);
         new AlertDialog.Builder(getContext()).setTitle(title+".md").setView(sc)
             .setNegativeButton("Close",null)
@@ -152,19 +145,19 @@ final class SummaryPanel extends Dialog {
     }
     TextView block(String text,int size,boolean bold){
         TextView v=label(text,size,bold);
-        v.setTypeface(Typeface.MONOSPACE,bold?Typeface.BOLD:Typeface.NORMAL);
+        v.setText(Markdown.render(text,px(size)));
         v.setPadding(px(10),px(bold?32:12),px(12),px(10));
         thread.addView(v,-1,-2);return v;
     }
-    void section(String heading){block("## "+heading,38,true);}
+    void section(String heading){block(heading,40,true);}
     void render(boolean top){
         int y=top?0:scroll.getScrollY();
         thread.removeAllViews();
         JSONObject doc=feed.document(id);
         boolean reading=feed.processing==id;
         if(!busy)status.setText(message());
-        updateButton.setText(login!=null&&!PlanLogin.signedIn(login.vault.current())?"Connect":
-            !feed.enabled(id)?"Resume":reading?"Updating…":"Update");
+        updateButton.show(login!=null&&!PlanLogin.signedIn(login.vault.current())?PanelIcon.Mark.CONNECT:
+            !feed.enabled(id)?PanelIcon.Mark.RESUME:reading?PanelIcon.Mark.READING:PanelIcon.Mark.UPDATE);
         updateButton.setEnabled(!busy&&!reading&&!sheet.readError);
         title.setText(sheet.nameOf(id));
         if(!showAccount)feed.seen(id);
@@ -236,6 +229,7 @@ final class SummaryPanel extends Dialog {
         thread.addView(card,lp);
         TextView prompt=label("",35,true);prompt.setMinHeight(px(80));card.addView(prompt,-1,-2);
         TextView answer=label(reply.isEmpty()?"No reliable answer.":reply,33,false);
+        if(!reply.isEmpty())answer.setText(Markdown.render(reply,px(33)));
         answer.setPadding(px(48),0,0,px(20));answer.setTextIsSelectable(true);card.addView(answer,-1,-2);
         Runnable refresh=()->{
             boolean open=expanded.contains(text);

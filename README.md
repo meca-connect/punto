@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.0
+# Hitch Scroll 0.8.1
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -6,7 +6,7 @@ A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smud
 
 Tap **+**. Write in the title box or tap it with a finger to type a name. A written line such as **Title: Studio visit** or **Título: Visita al taller** names the scroll when recognized. Typed title lines work locally. A manual rename holds until an explicit title changes. A blank scroll starts with a number.
 
-Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab collects current documents for active scrolls, newest scroll first. Tap a document to open its source. Archive and empty documents stay out of this view.
+Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab collects current documents for active scrolls, newest scroll first. Headings, checkboxes, emphasis and quotes are rendered locally. Copy and Save preserve the Markdown source. Tap a document to open its scroll. Archive and empty documents stay out of this view.
 
 ## Controls
 
@@ -21,9 +21,9 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Right rail | Tap above or below the thumb center for half a screen or drag for longer travel. The range follows the lowest active content with half a screen of breathing room. |
 | Bottom-left bubble | See the number of insights. A dark bubble marks new evidence. Tap to read. |
 | Curved arrows | Undo and redo handwriting, erasures and text edits. A new edit replaces the redo branch. |
-| Toolbar title | Tap for the library or hold to export the visible ink as a PNG. |
+| Toolbar title | Tap for the library or hold to export the visible ink as a PNG. Hold a scroll card in the library to rename or delete it. |
 | Magnifier in Scrolls | Find recent ink. Repeated taps cycle through older wide scrolls. |
-| Archive box | Archive the current scroll. In the library, open Archive to restore with a tap or hold and confirm permanent deletion. |
+| Archive box | Tap to archive the current scroll or hold to delete. In Archive, hold a card to restore it. Tap its bottom-right × and confirm to permanently delete it. |
 | Wi-Fi warning | Open network settings. |
 | OpenAI mark in Scrolls | Connect or manage a ChatGPT account. Gray indicates no active sign-in. |
 
@@ -31,7 +31,7 @@ The toolbar keeps its physical height when rotating. Scrolls use a single width 
 
 ## Reading a scroll
 
-Tap the list icon or left bubble. When connected, automatic updates run after five seconds without edits while the app is open. **Update** forces another read. **More** contains per-scroll pause, exports, History and account tools.
+Tap the list icon or left bubble. When connected, automatic updates run after five seconds without edits while the app is open. The circular arrow forces another read. A play icon resumes paused updates. The three-dot **More** menu contains per-scroll pause, exports, History and account tools.
 
 - Circle key words. Put a star beside an important fact or task. Tap a highlight, insight, date or task to return to the source region.
 - The model looks for dates, deadlines and times in the writing. Ambiguous dates and relative expressions should stay as written. Nothing creates calendar events.

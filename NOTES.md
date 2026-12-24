@@ -45,7 +45,7 @@ New canvases start at (0, 0) and stay one screen wide. The writing area grows do
 
 1. Run `python tests/offline.py` for the desktop suite and compilation of Android production and probe sources.
 2. Run `python build.py` and `python tests/arm.py` to build, sign and test the packaged native libraries.
-3. With a connected, awake, authorized Nomad, run `python tests/nomad.py`. This creates a temporary package with its own data, runs four stages using synthetic pen events and simulated model responses, then removes that package. The USB cable is used by Android development tools only.
+3. With a connected, awake, authorized Nomad, run `python tests/nomad.py`. This creates a temporary package with its own data, runs five stages using synthetic pen events and simulated model responses, then removes that package. The USB cable is used by Android development tools only.
 4. Run `python package_source.py` to verify the source archive and check the production APK for test code or retired features.
 5. Run `python install.py` to install the signed update over an existing installation or start a new one. The app package is mx.punto. Keep the original key. Never uninstall a user's notebook to resolve a signing mismatch.
 

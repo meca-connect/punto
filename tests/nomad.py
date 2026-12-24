@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(dir=build.build) as tmp:
         result=usb('install',str(build.dist/'Punto.apk'))
         if 'Success' not in result:raise RuntimeError(result)
         try:
-            for phase in (1,2,3,4):
+            for phase in (1,2,3,4,5):
                 shell('am','start','-W','-n',name+'/mx.punto.Notebook','--ei','phase',str(phase))
                 pid=shell('pidof',name)
                 assert pid.isdecimal(), 'Test not running'

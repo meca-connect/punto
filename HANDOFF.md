@@ -1,6 +1,8 @@
-# Hitch Scroll 0.8.0 handoff
+# Hitch Scroll 0.8.1 handoff
 
 ## Current milestone
+
+In Archive, a short tap on the body leaves a scroll in place. Hold for 550 ms to restore or tap the bottom-right × to confirm permanent deletion. The main gallery offers rename and delete on hold. Markdown.java formats the combined tab, preview and History locally. Copy and Save keep the underlying Markdown. A fifth device stage verifies permanent deletion of disposable active and archived scrolls.
 
 The Nomad prototype is now Hitch Scroll. Keep the package ID `mx.punto`, the existing local signing key and the original repository URL for updates. No user files or credentials belong in Git.
 
