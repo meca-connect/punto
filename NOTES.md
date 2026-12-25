@@ -70,6 +70,10 @@ Luna returns the full document and one route for each batch. A validated route c
 
 Diagram validates up to 12 graphs per scroll, each with 24 labels and 40 connections. It generates Mermaid locally from escaped labels and numeric IDs. DiagramSpan renders the app’s own subset on Android without running scripts. A diagram spanning separate requests can be incomplete. Test with a small connected flowchart first.
 
+## 0.8.12 keyboard handoff
+
+The keyboard can still deliver recognized text when the firmware pen preview is muted. The 19999 sentinel used by the eraser can outlive the canvas. On detach, send a normal exclusion for the physical display and release any eraser mute with 18888. An ordinary region lets the keyboard replace the mask with its own bounds. If the display bounds or exclusion request fail, keep the safe mute fallback. Avoid hardcoding the keyboard height or drawing into the keyboard window.
+
 ## 0.8.10 performance checks
 
 Run `python tests/nomad.py --performance` on an awake USB Nomad. Phase 7 generates 10,000 strokes of 20 points each in an isolated test package. It compares the bitmap after 12 small repaints to a full redraw. Each number below is the median of seven timed runs after two warmups, in milliseconds. Both builds used the same fixture on the same device. For the baseline, use the 0.8.10 test harness with the production source from 0064d3c.

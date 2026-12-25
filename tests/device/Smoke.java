@@ -53,18 +53,52 @@ final class Smoke {
             afterEditor(retries-1,task);
         });
     }
+    void testHandoff(){
+        StringBuilder calls=new StringBuilder();
+        WetInk.Region area=(w,h)->{calls.append(w).append('x').append(h).append(' ');return true;};
+        WetInk.handoff(area,1404,1872,false);
+        check(calls.toString().equals("1404x1872 "),"pen leaves keyboard writable");
+        calls.setLength(0);
+        WetInk.handoff(area,1872,1404,true);
+        check(calls.toString().equals("1872x1404 18888x18888 "),"mask screen before releasing eraser mute");
+        calls.setLength(0);
+        WetInk.handoff((w,h)->{area.exclude(w,h);return false;},1404,1872,true);
+        check(calls.toString().equals("1404x1872 19999x19999 "),"failed exclusion stays muted");
+        Log.i("PuntoCheck","Checked keyboard handoff from pen and eraser");
+    }
+    void commitFromKeyboard(String value,int retries,Runnable next){
+        after(100,()->{
+            if(!s.typing.field.hasWindowFocus()){
+                check(retries>0,"editor did not take focus");
+                commitFromKeyboard(value,retries-1,next);return;
+            }
+            check(!s.wet.available()&&!s.wet.painting(),"canvas released firmware ink");
+            s.typing.field.selectAll();
+            android.view.inputmethod.InputConnection input=s.typing.field.onCreateInputConnection(
+                new android.view.inputmethod.EditorInfo());
+            check(input!=null&&input.commitText(value,1),"keyboard commit");
+            s.typing.editor.getButton(-1).performClick();
+            afterEditor(25,next);
+        });
+    }
     void testTyping(){
+        testHandoff();
+        s.fast=true;s.activate();
+        boolean nativeInk=s.wet.painting();
         event(ACTION_DOWN,1,216,486);event(ACTION_UP,1,216,486);
         event(ACTION_DOWN,1,216,486);event(ACTION_UP,1,216,486);
         check(s.typing.editor!=null,"double tap text");
-        s.typing.field.setText("Title: Árbol de ideas");
-        s.typing.editor.getButton(-1).performClick();
-        afterEditor(25,()->{
+        commitFromKeyboard("Title: Árbol de ideas",25,()->{
+            check(!nativeInk||s.wet.painting(),"pen restored on editor close");
             check(s.nameOf(1).equals("Árbol de ideas")&&s.feed().markdown(1).contains("Árbol de ideas")&&s.page.cursor==1,"typed Markdown");
+            s.toolTap(Paper.RUBBER,false);
             event(ACTION_DOWN,1,236,500);event(ACTION_UP,1,236,500);
             check(s.typing.editor!=null,"tap text");
-            s.typing.field.setText("New text");s.typing.editor.getButton(-1).performClick();
-            afterEditor(25,()->{
+            commitFromKeyboard("New text",25,()->{
+                check(s.eraser&&!s.wet.painting(),"eraser restored on editor close");
+                s.toolTap(Paper.PEN,false);
+                check(!nativeInk||s.wet.painting(),"return to pen");
+                s.fast=false;s.activate();
                 check(s.page.cursor==2&&!s.page.shown(0),"replace text");
                 s.toolTap(Paper.UNDO,false);check(s.feed().markdown(1).contains("Árbol"),"undo typing");
                 s.toolTap(Paper.UNDO,false);check(!s.feed().markdown(1).contains("Árbol"),"remove typing");

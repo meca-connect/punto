@@ -82,22 +82,37 @@ final class WetInk {
             Log.i("Punto","Using Android ink: "+unavailable.getClass().getSimpleName());
         }
     }
+    private static final int WRITABLE=18888, MUTED=19999;
+    private boolean exclude(int width,int height){
+        return call(1,1,0,0,width,height,0);
+    }
     void setPen(boolean pen) {
         allowed=pen;
         if(!focused || (enabled==pen && configured)) return;
         // The firmware distinguishes the writable-mode command from a
         // regular exclusion rectangle. Reassert it after every pen claim.
-        int mode=pen?18888:19999;
-        boolean ok=call(1,1,0,0,mode,mode,0);
+        int mode=pen?WRITABLE:MUTED;
+        boolean ok=exclude(mode,mode);
         if (!ok) { failed=true; detach(); return; }
         enabled=pen; configured=true;
     }
     private boolean configured;
     void clear() { if(focused) call(6,255,0); }
+    interface Region { boolean exclude(int width,int height); }
+    static void handoff(Region region,int width,int height,boolean erasing){
+        // A regular exclusion masks the canvas until the keyboard sets its own
+        // region. The global eraser mute would also silence live keyboard ink.
+        if(width<=0||height<=0||!region.exclude(width,height)){
+            region.exclude(MUTED,MUTED);
+            return;
+        }
+        if(erasing)region.exclude(WRITABLE,WRITABLE);
+    }
     void detach() {
         if(focused) {
             clear();
-            call(1,1,0,0,19999,19999,0);
+            android.util.DisplayMetrics display=context.getResources().getDisplayMetrics();
+            handoff(this::exclude,display.widthPixels,display.heightPixels,configured&&!enabled);
             automatic(false);
         }
         service=null; configured=focused=enabled=false;

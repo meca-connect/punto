@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.11
+# Hitch Scroll 0.8.12
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -19,7 +19,7 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Pen | Write with pressure. Hold the pen icon to switch the Nomad overlay on or off. |
 | Eraser | Remove whole pen strokes. Tap the pen to return. |
 | Quick one-finger rub | Reverse direction twice within 650 ms. Undo restores the entire pass. Disable under More. |
-| Double-tap with a finger | Insert a text block. Tap existing text to edit or delete it. |
+| Double-tap with a finger | Insert a text block. Write in the Supernote keyboard's handwriting pad or type, then tap Save. Tap existing text to edit or delete it. |
 | Physical keyboard | Start typing to open a block. Ctrl+Enter saves it. Enter adds a line. |
 | Two fingers | Move vertically at fixed scale. A single rectangle on the right shows your visible fraction and position. |
 | Right rail | Tap above or below the thumb center for half a screen or drag for longer travel. The range follows the lowest active content with half a screen of breathing room. |

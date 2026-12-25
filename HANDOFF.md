@@ -1,6 +1,10 @@
-# Hitch Scroll 0.8.11 handoff
+# Hitch Scroll 0.8.12 handoff
 
 ## Current milestone
+
+The Nomad handwriting keyboard was recognizing strokes without showing live ink. WetInk now masks the canvas with a replaceable display-sized exclusion on focus loss. If the eraser was active, it also clears the firmware mute after covering the canvas. Preserve this order. The keyboard sets its own writing area. The canvas reclaims its previous pen or eraser mode on focus return.
+
+Live strokes were confirmed on the physical Nomad in the Spanish handwriting pad using the disposable editor build. Phase 1 checks the region commands, input connection, editor focus and tool restoration. When revisiting this code, also check the pad visually in Search and Rename. Firmware ink can be absent from Android screen captures.
 
 Reading.size uses a shared local preference from 100% to 200% for Summary, History and both Markdown views. A fixed drawing width keeps diagrams within the portrait reader. The library magnifier filters active titles and current Markdown locally, folding case and accents. Hold it for the legacy ink jump.
 
