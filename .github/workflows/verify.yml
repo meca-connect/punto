@@ -28,16 +28,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Prepare Android and Rust
+      - name: Verify Android SDK
         shell: pwsh
         run: |
-          sdkmanager.bat "platforms;android-35" "build-tools;35.0.0"
-          if ($LASTEXITCODE) { throw "Android SDK setup failed" }
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (-not $sdk) { throw "Missing Android SDK" }
+          "ANDROID_HOME=$sdk" >> $env:GITHUB_ENV
+          if (!(Test-Path "$sdk\platforms\android-35\android.jar") -or !(Test-Path "$sdk\build-tools\35.0.0\aapt2.exe")) {
+            & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;35.0.0"
+            if ($LASTEXITCODE) { throw "Android SDK setup failed" }
+          }
+      - name: Prepare Rust
+        shell: pwsh
+        run: |
           rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
           if ($LASTEXITCODE) { throw "Rust setup failed" }
           $root = rustc +stable-x86_64-pc-windows-msvc --print sysroot
           "RUST_SYSROOT=$root" >> $env:GITHUB_ENV
-          python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
+      - name: Prepare ARM emulator
+        run: python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
       - name: Test and build with a disposable signing key
         run: python factory.py
       - name: Record checks
