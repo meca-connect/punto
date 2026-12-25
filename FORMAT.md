@@ -11,6 +11,8 @@ New saves use magic 50 55 4E 03. The layout follows version 2, with two extensio
 
 A PDF is a derived rendering. It omits hidden records and empty intervening sheets. A folder export also adds relative links from the Markdown to the PDF and editable ink. Markdown, PDF and editable ink files are unencrypted.
 
+From 0.8.11, explicitly saving the current Markdown or exporting a folder appends an Original ink section when pen strokes are present. Images use inline PNG data URLs with standard Base64 encoding. These are previews of visible strokes, including handwritten text. The private autosaved sidecar stays text-only. Hitch Scroll draws its previews from the editable ink. The binary format is unchanged.
+
 ## Version 2
 
 Read all numbers big-endian. Integers are signed unless marked unsigned. Floating point values use IEEE 754.

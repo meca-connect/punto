@@ -92,6 +92,7 @@ final class PanelSmoke {
     }
     void start()throws Exception{
         DiagramSmoke.run(a);
+        ReadingSmoke.ink();
         String path="http://127.0.0.1:1234/auth/callback?state=xyz&code=sample&client_id=example";
         ok(PlanLogin.validateCallback(Uri.parse(path),"xyz",null).equals("example"),"callback");
         for(String bad:new String[]{path.replace("xyz","bad"),path+"&error=access_denied",path+"&state=other"}){
@@ -247,12 +248,19 @@ final class PanelSmoke {
                         "render Markdown in combined view");
                     ok(feed.markdown(2).contains("## Summary")&&feed.markdown(2).contains("[x]"),"source remains Markdown");
                     ok(list.getCount()==1&&list.getItemIdAtPosition(0)==2,"empty scroll filtered");
+                    ReadingSmoke.library(sheet,library,rendered);
                     feed.saveScan(1,ActionPages.blank().put("summary","Other").put("updated",1L));
                     library.display(true);
                     ok(library.documents.getCount()==2,"combined markdown");
                     feed.erased(1,new Ink.Page());
                     ok(library.documents.getCount()==1&&!feed.markdown(1).contains("Other"),"erase removes Markdown");
                     feed.purge(1);ok(!feed.historyMarkdown(1).contains("Only in Markdown"),"purge");
+                    feed.erased(2,sheet.page);
+                    library.display(true);
+                    android.widget.TextView sketchOnly=(android.widget.TextView)library.documents.getAdapter()
+                        .getView(0,null,library.documents);
+                    ok(library.documents.getItemIdAtPosition(0)==2&&!feed.hasContent(feed.document(2))&&
+                        ReadingSmoke.previews((android.text.Spanned)sketchOnly.getText()).length==2,"ink without recognition");
                     library.dismiss();
                     ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
                     Log.i("PuntoCheck","PASS 4 · transcript, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline");

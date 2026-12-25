@@ -1,6 +1,12 @@
-# Hitch Scroll 0.8.10 handoff
+# Hitch Scroll 0.8.11 handoff
 
 ## Current milestone
+
+Reading.size uses a shared local preference from 100% to 200% for Summary, History and both Markdown views. A fixed drawing width keeps diagrams within the portrait reader. The library magnifier filters active titles and current Markdown locally, folding case and accents. Hold it for the legacy ink jump.
+
+Sketch replays all visible pen strokes in sparse bands. It keeps handwriting with drawings, excludes typed blocks and honors undo and erasure. The combined Markdown view checks older untranscribed scrolls on the thumbnail worker. Summary shows a collapsed Original ink section beside Transcript. Only explicit Markdown saves encode the ink. Keep autosave, clipboard, history and recognition inputs independent of PNG generation. External readers may block data URLs.
+
+ReadingSmoke runs in phase 4 of the disposable device suite. It checks both themes, sparse sketch previews, PNG decoding, undo, redo, larger type and search across tabs. For hands-on checks, try a mixed writing and drawing session, rotate while reading, use the on-screen keyboard in both tabs and open a saved file in the target Markdown reader.
 
 The app skips off-screen runs of strokes, narrows eraser checks to intersecting rows and repaints only affected ink. The rail invalidates only the changed thumb area. Same-session wake and downward scrolls skip verified handwriting until an edit, retry or manual update. Cold starts still verify tracked files. The 220 ms save timer, file formats and firmware pen behavior are unchanged.
 

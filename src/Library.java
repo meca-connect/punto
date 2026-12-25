@@ -5,10 +5,13 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.*;
 import android.os.Bundle;
+import android.text.*;
+import android.view.inputmethod.*;
 import android.view.*;
 import android.widget.*;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.text.Normalizer;
+import java.util.*;
 import java.util.concurrent.*;
 import static mx.punto.Paper.*;
 
@@ -46,9 +49,118 @@ final class Library extends Dialog {
         root=new LinearLayout(getContext());
         root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(sheet.theme.paper);
         setContentView(root);display(false);
-        sheet.feed().listener=()->{if(!closed&&markdown)display(true);};
+        sheet.feed().listener=()->{
+            searchText.clear();
+            if(!closed&&(markdown||searching))filter();
+        };
     }
     ListView documents;
+    private final ArrayList<Integer> ids=new ArrayList<>();
+    private final HashMap<Integer,String> searchText=new HashMap<>();
+    private final HashMap<Integer,Boolean> hasInk=new HashMap<>();
+    private final HashMap<Integer,TextView> loading=new HashMap<>();
+    private final android.util.LruCache<Integer,Sketch> drawings=new android.util.LruCache<>(3);
+    private BaseAdapter adapter;
+    private TextView empty;
+    private boolean searching;
+    private String query="";
+    EditText field;
+    PanelIcon findButton;
+    static String fold(String text){
+        return Normalizer.normalize(text.toLowerCase(Locale.ROOT),Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+","").trim();
+    }
+    private void filter(){
+        ids.clear();
+        String term=fold(query);
+        if(!trash&&!markdown&&term.isEmpty())ids.add(0);
+        ActionFeed feed=sheet.feed();
+        for(int id=sheet.total;id>0;id--){
+            if(sheet.deleted(id)||sheet.trashed(id)!=trash)continue;
+            if(!term.isEmpty()&&!searchText.computeIfAbsent(id,i->fold(feed.markdown(i))).contains(term))continue;
+            if(markdown&&feed.typed(id).isEmpty()&&!feed.hasContent(feed.document(id))&&!hasDrawing(id))continue;
+            ids.add(id);
+        }
+        empty.setText(!term.isEmpty()?"No matching scrolls":trash?"Archive is empty":"No documents yet");
+        if(adapter!=null)adapter.notifyDataSetChanged();
+    }
+    // Check older, untranscribed scrolls off the UI thread, once per library visit.
+    private boolean hasDrawing(int id){
+        if(id==sheet.current)return !sheet.readError&&Sketch.present(sheet.page);
+        if(!hasInk.containsKey(id)){
+            hasInk.put(id,false);
+            thumbnails.execute(()->{
+                if(closed)return;
+                try{
+                    boolean ink=Sketch.present(sheet.disk.open(id,false));
+                    if(ink)sheet.post(()->{
+                        if(closed)return;
+                        hasInk.put(id,true);
+                        if(markdown)filter();
+                    });
+                }catch(IOException ignored){}
+            });
+        }
+        return hasInk.get(id);
+    }
+    private void bindDocument(TextView v,int id){
+        String md=sheet.feed().markdown(id);
+        Sketch drawing=drawings.get(id);
+        if(drawing==null&&id==sheet.current&&!sheet.readError){
+            drawing=new Sketch(sheet.page);drawings.put(id,drawing);
+        }
+        Reading.bind(v,sheet,md,drawing);
+        v.setTag(id);
+        if(drawing!=null||closed)return;
+        // A fast filter change can rebind the same scroll before its disk read finishes.
+        if(loading.put(id,v)!=null)return;
+        thumbnails.execute(()->{
+            if(closed)return;
+            try{
+                Sketch ink=new Sketch(sheet.disk.open(id,false));
+                sheet.post(()->{
+                    TextView target=loading.remove(id);
+                    if(closed||!markdown||target==null||!Integer.valueOf(id).equals(target.getTag()))return;
+                    drawings.put(id,ink);
+                    Reading.bind(target,sheet,sheet.feed().markdown(id),ink);
+                });
+            }catch(IOException ignored){sheet.post(()->loading.remove(id));}
+        });
+    }
+    private void hideKeyboard(){
+        if(field!=null)getContext().getSystemService(InputMethodManager.class)
+            .hideSoftInputFromWindow(field.getWindowToken(),0);
+    }
+    private void toggleSearch(){
+        hideKeyboard();query="";searching=!searching;display(markdown);
+        if(searching){
+            field.requestFocus();
+            field.post(()->{
+                if(!closed&&searching)getContext().getSystemService(InputMethodManager.class)
+                    .showSoftInput(field,InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+    }
+    private void searchBar(LinearLayout body){
+        LinearLayout row=new LinearLayout(getContext());
+        row.setPadding(px(42),0,px(42),0);
+        field=new EditText(getContext());
+        field.setSingleLine();field.setHint("Search titles and text");
+        field.setTextColor(sheet.theme.ink);field.setHintTextColor(sheet.theme.muted);
+        field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,px(36));
+        field.setImeOptions(EditorInfo.IME_ACTION_SEARCH|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setText(query);field.setSelection(query.length());
+        field.setOnEditorActionListener((v,i,e)->{hideKeyboard();return true;});
+        field.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(Editable text){query=text.toString();filter();}
+        });
+        row.addView(field,new LinearLayout.LayoutParams(0,-1,1));
+        TextView close=label("×",52,false);close.setContentDescription("Close search");
+        close.setOnClickListener(v->toggleSearch());row.addView(close,px(100),-1);
+        body.addView(row,-1,px(110));
+    }
     AlertDialog confirmation;
     private void remove(int id){
         if(closed||id<=0||sheet.deleted(id)||sheet.trashed(id)!=trash||
@@ -57,18 +169,20 @@ final class Library extends Dialog {
             trash?null:()->{dismiss();sheet.rename(id);});
     }
     void display(boolean md){
-        markdown=md;root.removeAllViews();
+        markdown=md;root.removeAllViews();adapter=null;documents=null;field=null;
         top=new PanelBar(root,sheet,()->{dismiss();if(trash)new Library(sheet.getContext(),sheet).show();});
         if(trash)top.heading("Archive");
         else{
-            themeButton=top.icon(350,sheet.theme.dark?PanelIcon.Mark.SUN:PanelIcon.Mark.MOON,()->{
+            if(md)top.icon(350,PanelIcon.Mark.SIZE,()->Reading.choose(sheet,()->adapter.notifyDataSetChanged()));
+            else themeButton=top.icon(350,sheet.theme.dark?PanelIcon.Mark.SUN:PanelIcon.Mark.MOON,()->{
                 sheet.toggleDark();
                 root.setBackgroundColor(sheet.theme.paper);
                 display(markdown);
             });
             top.tab(536,"Scrolls",!md,()->display(false));
             top.tab(X[NOTES]-14,"Markdown",md,()->display(true));
-            top.icon(X[SUMMARY],PanelIcon.Mark.FIND,()->{dismiss();sheet.findInk();});
+            findButton=top.icon(X[SUMMARY],PanelIcon.Mark.FIND,this::toggleSearch);
+            findButton.setOnLongClickListener(v->{dismiss();sheet.findInk();return true;});
             top.icon(X[ARCHIVE],PanelIcon.Mark.ARCHIVE,()->{dismiss();new Library(sheet.getContext(),sheet,true).show();});
             PanelIcon logo=top.icon(X[PLUS],PanelIcon.Mark.CONNECT,()->{dismiss();sheet.openDocument(true);});
             ActionFeed.WORK.execute(()->{
@@ -79,17 +193,16 @@ final class Library extends Dialog {
             });
         }
         LinearLayout body=new TurningBody(root,sheet).content;
-        ArrayList<Integer> ids=new ArrayList<>();
-        if(!trash&&!md)ids.add(0);
-        for(int id=sheet.total;id>0;id--)if(!sheet.deleted(id)&&sheet.trashed(id)==trash&&
-            (!md||!sheet.feed().typed(id).isEmpty()||sheet.feed().hasContent(sheet.feed().document(id))))ids.add(id);
-        if(ids.isEmpty()){
-            body.addView(label(md?"No summaries yet":"Archive is empty",40,false),new LinearLayout.LayoutParams(-1,0,1));
-            return;
-        }
+        if(searching)searchBar(body);
+        empty=label("",40,false);
+        body.addView(empty,new LinearLayout.LayoutParams(-1,0,1));
+        filter();
+        if(trash&&ids.isEmpty())return;
         if(md){
             ListView list=documents=new ListView(getContext());
-            list.setAdapter(new BaseAdapter(){
+            list.setEmptyView(empty);
+            list.setAdapter(adapter=new BaseAdapter(){
+                public boolean hasStableIds(){return true;}
                 public int getCount(){return ids.size();}
                 public Integer getItem(int i){return ids.get(i);}
                 public long getItemId(int i){return ids.get(i);}
@@ -97,7 +210,7 @@ final class Library extends Dialog {
                     TextView v=recycled instanceof TextView?(TextView)recycled:label("",31,false);
                     v.setGravity(Gravity.START);v.setTypeface(Typeface.DEFAULT);
                     v.setPadding(px(64),px(42),px(64),px(42));v.setLineSpacing(px(5),1);
-                    v.setText(Markdown.render(sheet.feed().markdown(ids.get(i)),px(31),sheet.theme));return v;
+                    bindDocument(v,ids.get(i));return v;
                 }
             });
             list.setOnItemClickListener((p,v,i,id)->{dismiss();sheet.switchTo((int)id);});
@@ -108,7 +221,8 @@ final class Library extends Dialog {
         grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(px(390));grid.setHorizontalSpacing(px(36));grid.setVerticalSpacing(px(34));
         grid.setPadding(px(42),0,px(42),px(40));grid.setClipToPadding(false);
         grid.setBackgroundColor(sheet.theme.paper);grid.setSelector(new android.graphics.drawable.ColorDrawable(sheet.theme.paper));
-        grid.setAdapter(new BaseAdapter(){
+        grid.setEmptyView(empty);
+        grid.setAdapter(adapter=new BaseAdapter(){
             public int getCount(){return ids.size();}
             public Integer getItem(int position){return ids.get(position);}
             public long getItemId(int position){return getItem(position);}

@@ -420,6 +420,6 @@ class ActionFeed {
     String markdown(int id){
         if(sheet.trashed(id))return "";
         String text=typed(id);
-        return "# "+sheet.nameOf(id)+"\n\n"+text+(hasContent(document(id))||text.isEmpty()?body(document(id)):"");
+        return "# "+sheet.nameOf(id)+"\n\n"+text+(hasContent(document(id))?body(document(id)):"");
     }
 }

@@ -151,12 +151,13 @@ public final class Notebook extends Activity {
         catch(ActivityNotFoundException e){exportInk=null;exportBody=null;note("No folder picker available");}
     }
     private String actionExport;
-    void exportActions(String title,String markdown){
-        actionExport=markdown;
+    private Ink.Snapshot actionInk;
+    void exportActions(String title,String markdown,Ink.Snapshot ink){
+        actionExport=markdown;actionInk=ink;
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType("text/markdown").putExtra(Intent.EXTRA_TITLE,title.replaceAll("[\\\\/:*?\"<>|]","_")+".md");
         try{startActivityForResult(i,202);}
-        catch(ActivityNotFoundException unavailable){actionExport=null;note("No file picker. Use Copy instead.");}
+        catch(ActivityNotFoundException unavailable){actionExport=null;actionInk=null;note("No file picker. Use Copy instead.");}
     }
     @Override protected void onActivityResult(int code,int result,Intent i) {
         super.onActivityResult(code,result,i);
@@ -190,11 +191,13 @@ public final class Notebook extends Activity {
         }
         if(code==202){
             String text=actionExport;actionExport=null;
+            Ink.Snapshot strokes=actionInk;actionInk=null;
             if(text==null||result!=RESULT_OK||i==null||i.getData()==null)return;
             new Thread(()->{
                 try(OutputStream out=getContentResolver().openOutputStream(i.getData(),"wt")){
                     if(out==null)throw new IOException();
                     out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    Sketch.write(out,strokes);
                     runOnUiThread(()->note("Action document saved"));
                 }catch(Exception e){runOnUiThread(()->note("Could not save. Use Copy instead."));}
             },"Punto-markdown").start();

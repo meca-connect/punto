@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.10
+# Hitch Scroll 0.8.11
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -6,7 +6,11 @@ A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smud
 
 Tap **+**. Write in the title box or tap it with a finger to type a name. A written line such as **Title: Studio visit** or **Título: Visita al taller** names the scroll when recognized. Typed title lines work locally. A manual rename holds until an explicit title changes. A blank scroll starts with a number.
 
-Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab collects current documents for active scrolls, newest scroll first. Headings, checkboxes, emphasis and quotes are rendered locally. Copy and Save preserve the Markdown source. Tap a document to open its scroll. Archive and empty documents stay out of this view.
+Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab collects active documents, newest scroll first. Tap a document to open its scroll. Archived and empty scrolls stay out of this view.
+
+- Tap **Aa** in Markdown, History or Summary to choose a reading size from 100% to 200%. The setting is shared and remembered. The toolbar, pen strokes and exported text keep their original sizes.
+- **Original ink** shows the pen layer below each Markdown document, even when a scroll contains only a sketch. Handwritten labels stay with the drawing. In Summary, tap **+ Original ink** to see it. These previews work offline.
+- Tap the **magnifier** in either library tab. Type part of a title, typed note, transcript or summary to filter the library. Search ignores case and accents. The query follows you between tabs. Tap **×** to clear it. Handwriting becomes searchable when it has been transcribed.
 
 ## Controls
 
@@ -23,7 +27,7 @@ Tap the title in the toolbar for **Scrolls** and **Markdown**. The second tab co
 | Moon or sun in Scrolls | Tap the Hitch mark or title to open the main menu. The moon switches to dark mode. The sun restores light mode. Your choice applies across scrolls. |
 | Curved arrows | Undo and redo handwriting, erasures and text edits. A new edit replaces the redo branch. |
 | Toolbar title | Tap the title or hitch. mark for the library or hold to export the visible ink as a PNG. Hold a scroll card in the library to rename or delete it. |
-| Magnifier in Scrolls | Find recent ink. Repeated taps cycle through older wide scrolls. |
+| Hold the magnifier | Jump to recent ink. Repeat to cycle through occupied strips of a legacy wide scroll. |
 | Archive box | Tap to archive the current scroll or hold to delete. In Archive, hold a card to restore it. Tap its bottom-right × and confirm to permanently delete it. |
 | Wi-Fi warning | Open network settings. |
 | OpenAI mark in Scrolls | Connect or manage a ChatGPT account. Gray indicates no active sign-in. |
@@ -51,7 +55,9 @@ Tap the list icon or bottom-left bubble for the summary. Saved results open offl
 
 ## Files
 
-**More → Save scroll** creates three ordinary files in a folder you select. The editable [ink file](FORMAT.md) references the Markdown filename. The Markdown links to the ink and the portable PDF. Keep them together. **Share PDF** saves the PDF and opens Android sharing. Only the PDF is offered to the chosen app. **Markdown** and **History** open in a full-screen reader. The overlapping sheets copy the Markdown source and the down arrow saves it as a file.
+**More → Save scroll** creates three ordinary files in a folder you select. The editable [ink file](FORMAT.md) references the Markdown filename. The Markdown links to the ink and the portable PDF. Keep them together. **Share PDF** saves the PDF and opens Android sharing. Only the PDF is offered to the chosen app. **Markdown** and **History** open in a full-screen reader. The overlapping sheets copy the Markdown text and the down arrow saves it as a file.
+
+Both **Save scroll** and the down arrow in **Markdown** embed the visible pen layer as PNG images in the saved Markdown. This includes handwriting as well as sketches. Some external readers block embedded data URLs. Use the PDF in those readers. History and clipboard copies stay text-only.
 
 PDFs contain the title and active writing on portrait sheets. The editable file includes undo and redo records, including erased material. Permanent deletion in Archive removes the local files and document history. Exported copies remain where you saved them.
 

@@ -38,6 +38,9 @@ final class Markdown {
         return render(source,size,ScreenTheme.LIGHT);
     }
     static CharSequence render(String source,int size,ScreenTheme theme){
+        return render(source,size,theme,size*40);
+    }
+    static SpannableStringBuilder render(String source,int size,ScreenTheme theme,int width){
         SpannableStringBuilder out=new SpannableStringBuilder();
         boolean code=false,space=false;
         String[] lines=source.split("\\r?\\n");
@@ -48,7 +51,7 @@ final class Markdown {
                 while(end<lines.length&&!lines[end].equals(Diagram.FENCE))end++;
                 Diagram graph=end<lines.length?Diagram.parse(lines,i+1,end):null;
                 if(graph!=null){
-                    DiagramSpan.add(out,graph,size,size*40);
+                    DiagramSpan.add(out,graph,size,width);
                     i=end;space=false;continue;
                 }
             }

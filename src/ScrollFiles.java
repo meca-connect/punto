@@ -45,7 +45,10 @@ final class ScrollFiles {
             verify(r,pdf,base+".pdf");
             try(OutputStream out=r.openOutputStream(pdf,"w")){ScrollPdf.write(out,title,ink);}
             String linked=link(md,paper)+"\n[View PDF](./"+Uri.encode(base).replace("(","%28").replace(")","%29")+".pdf)\n";
-            try(OutputStream out=r.openOutputStream(b,"w")){out.write(linked.getBytes(UTF_8));}
+            try(OutputStream out=r.openOutputStream(b,"w")){
+                out.write(linked.getBytes(UTF_8));
+                Sketch.write(out,ink);
+            }
             try(OutputStream out=r.openOutputStream(a,"w")){ink.write(out,text);}
             return base;
         }catch(IOException|RuntimeException failure){

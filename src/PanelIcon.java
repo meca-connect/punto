@@ -8,7 +8,8 @@ import android.content.Context;
 /** Shared geometry and touch targets for the library and document reader. */
 final class PanelIcon extends View {
     enum Mark {
-        MOON("Dark mode"), SUN("Light mode"), FIND("Find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
+        MOON("Dark mode"), SUN("Light mode"), FIND("Search scrolls, hold to find ink"), ARCHIVE("Archive"), ACCOUNT("ChatGPT account"),
+        SIZE("Reading size"),
         COPY("Copy Markdown"), SAVE("Save .md"),
         BACK("Back"), MORE("More"), UPDATE("Update"), READING("Updating"),
         CONNECT("Connect ChatGPT"), RESUME("Resume automatic updates");
@@ -65,6 +66,11 @@ final class PanelIcon extends View {
                     canvas.rotate(45,56,56);
                 }
                 break;
+            case SIZE:
+                ink.setStyle(Paint.Style.FILL);
+                ink.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+                ink.setTextSize(44);ink.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText("Aa",56,72,ink);break;
             case FIND:
                 canvas.drawCircle(51,51,17,ink);
                 canvas.drawLine(64,64,79,79,ink);break;

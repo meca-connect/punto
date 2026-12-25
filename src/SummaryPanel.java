@@ -44,6 +44,11 @@ final class SummaryPanel extends Dialog {
         if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);
         return v;
     }
+    TextView reading(String value,int base,boolean bold){
+        TextView v=label(value,base,bold);
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,Reading.size(sheet,base));
+        return v;
+    }
     LinearLayout row(LinearLayout parent,int height){
         LinearLayout l=new LinearLayout(getContext());l.setGravity(Gravity.CENTER_VERTICAL);
         parent.addView(l,-1,px(height));return l;
@@ -60,6 +65,7 @@ final class SummaryPanel extends Dialog {
         LinearLayout root=new LinearLayout(getContext());root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(sheet.theme.paper);
         top=new PanelBar(root,sheet,this::dismiss);
+        top.icon(350,PanelIcon.Mark.SIZE,()->Reading.choose(sheet,()->render(false)));
         updateButton=top.icon(Paper.X[Paper.ARCHIVE],PanelIcon.Mark.UPDATE,()->{
             if(busy||login==null)return;
             if(!PlanLogin.signedIn(login.vault.current()))accounts();
@@ -118,6 +124,11 @@ final class SummaryPanel extends Dialog {
             }).show();
     }
     String text(){return feed.markdown(id);}
+    private Sketch original;
+    private Sketch original(){
+        if(original==null&&sheet.current==id&&!sheet.readError)original=new Sketch(sheet.page);
+        return original;
+    }
     Dialog preview;
     void archive(boolean history){
         String title=sheet.nameOf(id)+(history?" - History":"");
@@ -132,11 +143,24 @@ final class SummaryPanel extends Dialog {
             owner.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title,md));
             Toast.makeText(owner,"Markdown copied",Toast.LENGTH_SHORT).show();
         });
-        header.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.SAVE,()->owner.exportActions(title,md));
+        header.icon(Paper.X[Paper.PLUS],PanelIcon.Mark.SAVE,()->owner.exportActions(title,md,
+            history||sheet.readError||sheet.current!=id?null:sheet.page.freeze()));
         ScrollView sc=new ScrollView(getContext());
         new TurningBody(root,sheet).content.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         TextView raw=label("",31,false);
-        raw.setText(Markdown.render(md,px(31),sheet.theme));raw.setLineSpacing(px(5),1);
+        Sketch drawing=history?null:original();
+        Reading.bind(raw,sheet,md,drawing);raw.setLineSpacing(px(5),1);
+        header.icon(350,PanelIcon.Mark.SIZE,()->Reading.choose(sheet,()->{
+            Layout before=raw.getLayout();
+            int line=before.getLineForVertical(sc.getScrollY()-raw.getPaddingTop());
+            int offset=before.getLineStart(line);
+            Reading.bind(raw,sheet,md,drawing);
+            sc.post(()->{
+                Layout after=raw.getLayout();
+                if(after!=null)sc.scrollTo(0,after.getLineTop(after.getLineForOffset(offset)));
+            });
+            render(false);
+        }));
         raw.setPadding(px(64),px(42),px(64),px(42));raw.setTypeface(Typeface.DEFAULT);
         raw.setTextIsSelectable(true);sc.addView(raw);
         reader.setContentView(root);reader.show();
@@ -157,8 +181,8 @@ final class SummaryPanel extends Dialog {
         sheet.remember();sheet.redraw();
     }
     TextView block(String text,int size,boolean bold){
-        TextView v=label(text,size,bold);
-        v.setText(Markdown.render(text,px(size),sheet.theme));
+        TextView v=reading(text,size,bold);
+        v.setText(Markdown.render(text,Reading.size(sheet,size),sheet.theme,px(1240)));
         v.setPadding(px(10),px(bold?32:12),px(12),px(10));
         thread.addView(v,-1,-2);return v;
     }
@@ -181,7 +205,7 @@ final class SummaryPanel extends Dialog {
         TextView para=block(summary,37,false);para.setLineSpacing(px(8),1);
         if(Diagram.present(doc)){
             SpannableStringBuilder diagrams=new SpannableStringBuilder();
-            DiagramSpan.append(diagrams,doc,px(31),px(1250));
+            DiagramSpan.append(diagrams,doc,Reading.size(sheet,31),px(1250));
             TextView drawing=label("",31,false);drawing.setText(diagrams);
             drawing.setGravity(Gravity.CENTER_HORIZONTAL);
             thread.addView(drawing,-1,-2);
@@ -196,6 +220,7 @@ final class SummaryPanel extends Dialog {
         }else if(!reading&&doc.has("updated")&&!doc.has("transcript")){
             block("Refresh to transcribe handwriting.",30,false);
         }
+        if(sheet.current==id&&!sheet.readError&&Sketch.present(sheet.page))inkSection();
         JSONArray marks=ActionPages.prioritized(doc.optJSONArray("highlights"));
         for(int i=0;i<marks.length();i++){
             JSONObject mark=marks.optJSONObject(i);
@@ -231,7 +256,7 @@ final class SummaryPanel extends Dialog {
             box.setContentDescription(t.optString("text"));
             box.setOnCheckedChangeListener((v,on)->{feed.checked(id,t,on);render(false);});
             item.addView(box,px(92),px(104));
-            TextView body=label((star?"★   ":"")+t.optString("text"),36,star);
+            TextView body=reading((star?"★   ":"")+t.optString("text"),36,star);
             if(t.optBoolean("done")){
                 body.setPaintFlags(body.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
                 body.setTextColor(sheet.theme.muted);
@@ -247,9 +272,21 @@ final class SummaryPanel extends Dialog {
         }
         scroll.post(()->scroll.scrollTo(0,y));
     }
+    private boolean inkOpen;
+    private void inkSection(){
+        TextView toggle=block("",36,true);toggle.setMinHeight(px(94));
+        TextView drawing=label("",31,false);
+        thread.addView(drawing,-1,-2);
+        Runnable show=()->{
+            toggle.setText(inkOpen?"−  Original ink":"+  Original ink");
+            if(inkOpen&&drawing.length()==0)Reading.bind(drawing,sheet,"",original());
+            drawing.setVisibility(inkOpen?View.VISIBLE:View.GONE);
+        };
+        toggle.setOnClickListener(v->{inkOpen=!inkOpen;show.run();});show.run();
+    }
 
     TextView transcription(String text){
-        TextView v=label(text,35,false);
+        TextView v=reading(text,35,false);
         v.setLineSpacing(px(8),1);v.setTextIsSelectable(true);
         v.setPadding(px(16),px(12),px(16),px(30));
         thread.addView(v,-1,-2);
@@ -268,9 +305,9 @@ final class SummaryPanel extends Dialog {
         card.setBackground(frame);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,px(12),0,px(12));
         thread.addView(card,lp);
-        TextView prompt=label("",35,true);prompt.setMinHeight(px(80));card.addView(prompt,-1,-2);
-        TextView answer=label(reply.isEmpty()?"No reliable answer.":reply,33,false);
-        if(!reply.isEmpty())answer.setText(Markdown.render(reply,px(33),sheet.theme));
+        TextView prompt=reading("",35,true);prompt.setMinHeight(px(80));card.addView(prompt,-1,-2);
+        TextView answer=reading(reply.isEmpty()?"No reliable answer.":reply,33,false);
+        if(!reply.isEmpty())answer.setText(Markdown.render(reply,Reading.size(sheet,33),sheet.theme,px(1170)));
         answer.setPadding(px(48),0,0,px(20));answer.setTextIsSelectable(true);card.addView(answer,-1,-2);
         Runnable refresh=()->{
             boolean open=expanded.contains(text);
