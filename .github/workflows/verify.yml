@@ -47,7 +47,8 @@ jobs:
           $root = rustc +stable-x86_64-pc-windows-msvc --print sysroot
           "RUST_SYSROOT=$root" >> $env:GITHUB_ENV
       - name: Prepare ARM emulator
-        run: python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
+        run: |
+          python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
       - name: Test and build with a disposable signing key
         run: python factory.py
       - name: Record checks
