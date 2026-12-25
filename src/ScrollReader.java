@@ -21,8 +21,8 @@ final class ScrollReader {
     private void active()throws Problem{
         check(!http.closed&&current.getAsBoolean(),"Update stopped.");
     }
-    private JSONObject read(String model,String token,JSONArray images)throws Exception{
-        String body=scan.payload(images,model);
+    private JSONObject read(String model,String token,JSONArray images,boolean router)throws Exception{
+        String body=scan.payload(images,model,router);
         active();
         http.readingInk=true;
         http.lastUsage=null;
@@ -43,17 +43,20 @@ final class ScrollReader {
     }
     JSONObject batch(JSONObject doc,int start,int end)throws Exception{
         active();
-        String token=login.access();
-        JSONArray images=scan.images(start,end);
-        JSONObject base=read(login.model(),token,images);
+        ModelPolicy policy=login.models(false);
+        check(policy.usable(ModelPolicy.ROUTER),"Router unavailable. Choose a router in More → Models. No ink sent.");
+        String token=login.vault.current().getString("access_token");
         active();
-        String route=base.optString("route");
-        String next=login.specialist(route);
+        JSONArray images=scan.images(start,end);
+        JSONObject base=read(policy.selected[ModelPolicy.ROUTER],token,images,true);
+        active();
+        int role=ModelPolicy.role(base.optString("route"));
+        String next=policy.specialist(role);
         if(next!=null){
             try{
-                JSONObject refined=read(next,token,images);
+                JSONObject refined=read(next,token,images,false);
                 active();
-                // Discard a partial specialist result without merging it into Luna's answer.
+                // Discard a partial specialist result without merging it into the first answer.
                 JSONObject candidate=new JSONObject(doc.toString());
                 scan.append(candidate,refined,start,end);
                 check(base.optString("transcript").trim().isEmpty()||!refined.optString("transcript").trim().isEmpty(),
@@ -68,7 +71,7 @@ final class ScrollReader {
                 active();
                 fallback=true;
             }
-        }else if(PlanLogin.LUNA.equals(login.model())&&("terra".equals(route)||"astra".equals(route))){
+        }else if(role!=ModelPolicy.ROUTER&&!policy.selected[role].isEmpty()&&!policy.usable(role)){
             fallback=true;
         }
         scan.append(doc,base,start,end);

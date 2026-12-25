@@ -66,7 +66,7 @@ ScreenTheme applies a display filter when drawing the toolbar, paper and ink mas
 
 The model catalog is refreshed after this upgrade before a new request. Automatic updates compare active content revisions. Manual refresh rereads all occupied regions. A change still resends all occupied regions, which can add up on long scrolls. The title crop and transcription share the first request. PlanHttp reads usage from the completion event. ScrollReader totals input and output across both passes and every batch. A missing usage report leaves the token count hidden. Cancelled, failed and superseded reads may still consume plan usage.
 
-Luna returns the full document and one route for each batch. A validated route can trigger one Terra or Astra request with the same images. Availability comes from the signed-in catalog. A specialist cannot request another pass. A malformed specialist result leaves the original Luna data available. Pausing, editing, archiving or closing invalidates stale results.
+The selected router returns the full document and one route for each batch. ModelPolicy maps keep, visual and reasoning to the selected roles. A route can trigger one specialist read of the same images. Availability comes from the signed-in catalog. A specialist cannot request another pass. A malformed specialist result leaves the router's response available. Pausing, editing, archiving or closing invalidates stale results.
 
 Diagram validates up to 12 graphs per scroll, each with 24 labels and 40 connections. It generates Mermaid locally from escaped labels and numeric IDs. DiagramSpan renders the app’s own subset on Android without running scripts. A diagram spanning separate requests can be incomplete. Test with a small connected flowchart first.
 

@@ -25,7 +25,7 @@ final class PanelSmoke {
             ok(RESPONSES.equals(url) && "testing".equals(access),"unexpected request");
             JSONObject data=new JSONObject(body);
             ok(!data.getBoolean("store") && data.getBoolean("stream"),"privacy");
-            ok(PlanLogin.LUNA.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
+            ok(ModelPolicy.LUNA.equals(data.getString("model"))&&"none".equals(data.getJSONObject("reasoning").getString("effort")),"model");
             requests++;
             if(failOnce){failOnce=false;throw new IOException("fixture failure");}
             JSONArray parts=data.getJSONArray("input").getJSONObject(0).getJSONArray("content");
@@ -234,6 +234,32 @@ final class PanelSmoke {
                 }else if(phase==4){
                     ok(stub.requests==4&&feed.errors.containsKey(2)&&feed.repeat.contains(2),"failed backfill retained");
                     feed.pending.now(2,0);feed.start();waitFor(5);
+                }else if(phase==6){
+                    panel.models();waitFor(7);
+                }else if(phase==7){
+                    ModelPicker p=panel.picker;
+                    ok(p!=null&&p.dialog.isShowing()&&p.policy.available.size()==3,"model catalog shown");
+                    p.values[0].performClick();p.menu.getListView().performItemClick(null,2,2);
+                    p.values[1].performClick();p.menu.getListView().performItemClick(null,0,0);
+                    p.values[2].performClick();p.menu.getListView().performItemClick(null,0,0);
+                    p.dialog.getButton(-1).performClick();waitFor(8);
+                }else if(phase==8){
+                    PlanVault saved=new PlanVault(a);
+                    ModelPolicy p=PlanLogin.policy(saved.current());
+                    ok(Arrays.equals(p.selected,new String[]{"gpt-5.4-mini","",""}),"model settings persisted");
+                    PlanLogin login=new PlanLogin(saved,stub);
+                    try{login.saveModels("elsewhere",ModelPolicy.DEFAULTS);throw new AssertionError("account switch");}
+                    catch(Problem expected){}
+                    try{login.saveModels("example",new String[]{"hidden","",""});throw new AssertionError("unlisted");}
+                    catch(Problem expected){}
+                    ok(login.models(true).selected[0].equals("gpt-5.4-mini"),"catalog refresh preserves choices");
+                    login.saveModels("example",ModelPolicy.DEFAULTS);
+                    ModelPolicy defaults=PlanLogin.policy(new PlanVault(a).current());
+                    ok(defaults.usable(0)&&defaults.specialist(1)==null,"restore defaults with missing specialist");
+                    ok(PlanLogin.policy(new JSONObject()).selected[0].equals(ModelPolicy.LUNA),"separate account defaults");
+                    ok(stub.requests==5,"picker sends no images");
+                    panel.dismiss();
+                    Log.i("PuntoCheck","PASS 4 · model catalog and settings, routing, transcript, PDF, Markdown, archive, offline");
                 }else{
                     ok(stub.requests==5&&feed.pending.isEmpty()&&!feed.repeat.contains(2)&&
                         feed.markdown(2).contains("Llamar a Ana"),"retry updates Markdown");
@@ -263,7 +289,8 @@ final class PanelSmoke {
                         ReadingSmoke.previews((android.text.Spanned)sketchOnly.getText()).length==2,"ink without recognition");
                     library.dismiss();
                     ok(sheet.titleBox.enabled&&sheet.disk.open(2,false).markdownRef.equals("sheet-2.md"),"box and sidecar");
-                    Log.i("PuntoCheck","PASS 4 · transcript, PDF, title, combined Markdown, erase, cropped ink, highlights, archive, offline");
+                    feed.pause(2);
+                    panel=new SummaryPanel(a,sheet,stub);panel.showAccount=false;panel.show();waitFor(6);
                 }
             }catch(Throwable ex){Log.e("PuntoCheck","FAIL panel",ex);}
         },90);

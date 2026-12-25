@@ -98,7 +98,7 @@ final class SummaryPanel extends Dialog {
         if(last>0&&state.equals("Up to date.")){
             JSONObject doc=feed.document(id);
             String model=doc.optString("model");
-            if(doc.optBoolean("fallback"))model+=" · Luna retained";
+            if(doc.optBoolean("fallback"))model+=" · first read kept";
             String usage=doc.has("inputTokens")?" · "+(doc.optLong("inputTokens")+doc.optLong("outputTokens"))+" tokens":"";
             return "Updated "+ActionFeed.time(last)+(model.isEmpty()?"":" · "+model)+usage;
         }
@@ -108,18 +108,19 @@ final class SummaryPanel extends Dialog {
         boolean active=feed.enabled(id);
         new AlertDialog.Builder(getContext(),sheet.theme.alert)
             .setItems(new String[]{"Markdown","History",active?"Pause this scroll":"Resume this scroll",
-                "ChatGPT account","Plan usage","Wi-Fi","Save scroll","Share PDF",
+                "Models","ChatGPT account","Plan usage","Wi-Fi","Save scroll","Share PDF",
                 sheet.prefs.getBoolean("fingerErase",true)?"Disable finger erase":"Enable finger erase"},(d,i)->{
                 switch(i){
                     case 0: archive(false);break;
                     case 1: archive(true);break;
                     case 2: if(active)feed.pause(id);else feed.unpause(id);break;
-                    case 3: accounts();break;
-                    case 4: browser("https://chatgpt.com/settings/usage");break;
-                    case 5: owner.wifi.settings();break;
-                    case 6: owner.saveScroll(false);break;
-                    case 7: owner.saveScroll(true);break;
-                    case 8: sheet.prefs.edit().putBoolean("fingerErase",!sheet.prefs.getBoolean("fingerErase",true)).apply();break;
+                    case 3: models();break;
+                    case 4: accounts();break;
+                    case 5: browser("https://chatgpt.com/settings/usage");break;
+                    case 6: owner.wifi.settings();break;
+                    case 7: owner.saveScroll(false);break;
+                    case 8: owner.saveScroll(true);break;
+                    case 9: sheet.prefs.edit().putBoolean("fingerErase",!sheet.prefs.getBoolean("fingerErase",true)).apply();break;
                 }
             }).show();
     }
@@ -168,6 +169,7 @@ final class SummaryPanel extends Dialog {
     @Override public void dismiss(){
         if(!disposed){
             disposed=true;
+            if(picker!=null)picker.dismiss();
             if(preview!=null)preview.dismiss();
             if(feed!=null)feed.listener=null;
             http.close();if(login!=null)login.cancel();
@@ -319,6 +321,9 @@ final class SummaryPanel extends Dialog {
         refresh.run();
     }
     private void work(String message,Callable<String> job){
+        work(message,job,null);
+    }
+    private void work(String message,Callable<String> job,Runnable onSuccess){
         if(busy||disposed)return;
         busy=true;status.setText(message);updateButton.setEnabled(false);
         WORK.execute(()->{
@@ -333,11 +338,34 @@ final class SummaryPanel extends Dialog {
             owner.runOnUiThread(()->{
                 if(disposed)return;
                 failed=unsuccessful;busy=false;
-                if(!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
+                if(onSuccess==null&&!failed&&!showAccount&&login!=null&&PlanLogin.signedIn(login.vault.current()))feed.opened(id);
                 render(false);
                 if(!text.isEmpty())status.setText(text);
+                if(!failed&&onSuccess!=null)onSuccess.run();
                 if(showAccount&&!failed){showAccount=false;accounts();}
             });
+        });
+    }
+    ModelPicker picker;
+    void models(){
+        if(busy||login==null)return;
+        if(!PlanLogin.signedIn(login.vault.current())){accounts();return;}
+        if(!online())return;
+        work("Loading models…",()->{
+            login=new PlanLogin(new PlanVault(owner),http);
+            ModelPolicy p=login.models(true);
+            check(!p.available.isEmpty(),"No compatible models listed for this account.");
+            return "";
+        },()->{
+            String client=login.vault.selected;
+            picker=new ModelPicker(sheet,PlanLogin.policy(login.vault.current()),choices->
+                work("Saving models…",()->{
+                    PlanLogin current=new PlanLogin(new PlanVault(owner),http);
+                    current.saveModels(client,choices);
+                    login=current;
+                    return "Models saved for the next read.";
+                },()->{}));
+            picker.show();
         });
     }
     private void accounts(){
@@ -350,10 +378,16 @@ final class SummaryPanel extends Dialog {
             names.add("Sign in · "+PlanLogin.label(vault.accounts.optJSONObject(id)));ids.add(id);
         }
         if(ids.isEmpty()){signIn(null);return;}
+        boolean connected=PlanLogin.signedIn(vault.current());
+        if(connected)names.add(0,"Models");
         names.add("Add ChatGPT account");
         if(vault.current()!=null && vault.current().has("access_token"))names.add("Sign out of active account");
         new AlertDialog.Builder(getContext(),sheet.theme.alert).setTitle(PlanLogin.label(vault.current()))
                 .setItems(names.toArray(new String[0]),(d,i)->{
+                    if(connected){
+                        if(i==0){models();return;}
+                        i--;
+                    }
                     if(i<=ids.size())signIn(i==ids.size()?null:ids.get(i));
                     else work("Signing out…",()->login.logout()?"Signed out.":
                         "Signed out locally. Remote revocation unconfirmed. Check ChatGPT settings.");
@@ -368,7 +402,7 @@ final class SummaryPanel extends Dialog {
     void signIn(String prior){
         if(!online())return;
         new AlertDialog.Builder(getContext(),sheet.theme.alert).setTitle("Automatic summaries")
-            .setMessage("Hitch Scroll sends images of active writing to OpenAI on your ChatGPT plan, including typed text and off-screen handwriting. Luna can send the same images for a second read by Terra or Astra, using more plan allowance. Scrolling down, tapping refresh or pausing for five seconds after an edit can trigger transcription and summaries. Use the three-dot menu to pause a scroll.")
+            .setMessage("Hitch Scroll sends images of active writing to OpenAI on your ChatGPT plan, including typed text and off-screen handwriting. The router can request one specialist read of the same images, using more plan allowance. Change models in More → Models. Scrolling down, tapping refresh or pausing for five seconds after an edit can trigger transcription and summaries. Use the three-dot menu to pause a scroll.")
             .setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->authorize(prior)).show();
     }
     void authorize(String prior){

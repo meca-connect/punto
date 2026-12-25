@@ -35,7 +35,9 @@ class PlanHttp {
             return new Problem("Plan limit or temporary rate limit. Check Manage usage before trying again.");
         if(status==401 || "invalid_grant".equals(code))
             return new Problem("Sign in again from Account. Your document is still here.");
-        if(status==403 || code.contains("model_not_found"))
+        if(code.contains("model_not_found"))
+            return new Problem("Model unavailable. Check More → Models.");
+        if(status==403)
             return new Problem("Access unavailable. Check your plan and reconnect from Account.");
         if(status>=500)return new Problem("OpenAI is temporarily unavailable. Try again later.");
         return new Problem("Request failed"+(status>0?" (HTTP "+status+")":"")+

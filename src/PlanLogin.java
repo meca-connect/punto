@@ -16,25 +16,43 @@ import static mx.punto.PlanHttp.*;
 /** Public OAuth client. Only the user's browser sees their ChatGPT sign-in. */
 final class PlanLogin {
     static final String NEW="dynamic_agent_client";
-    static final String LUNA="gpt-6-luna",TERRA="gpt-6.1-terra",ASTRA="gpt-6.3-astra";
-    static boolean visible(JSONArray models,String slug){
+    static final int CATALOG_VERSION=5;
+    static JSONArray listed(JSONArray models)throws JSONException{
+        JSONArray result=new JSONArray();
         for(int i=0;i<models.length();i++){
             JSONObject m=models.optJSONObject(i);
-            if(m!=null&&slug.equals(m.optString("slug"))&&"list".equals(m.optString("visibility")))return true;
+            if(m==null||!(m.opt("slug") instanceof String))continue;
+            JSONArray types=m.optJSONArray("input_modalities");
+            boolean image=types==null;
+            for(int j=0;types!=null&&j<types.length();j++)image|="image".equals(types.optString(j));
+            String slug=m.getString("slug");
+            if(ModelPolicy.eligible(slug,m.optString("visibility"),image))result.put(slug);
         }
-        return false;
+        return result;
     }
-    static String choose(JSONArray models)throws Problem{
-        if(visible(models,LUNA))return LUNA;
-        throw new Problem("Luna is unavailable on this plan. No ink sent.");
+    static ModelPolicy policy(JSONObject account){
+        ArrayList<String> ids=new ArrayList<>();
+        JSONArray list=account.optJSONArray("visionCatalog"),saved=account.optJSONArray("modelChoices");
+        for(int i=0;list!=null&&i<list.length();i++)ids.add(list.optString(i));
+        String[] choices=ModelPolicy.DEFAULTS.clone();
+        for(int i=0;saved!=null&&i<choices.length;i++)choices[i]=saved.optString(i,choices[i]);
+        return new ModelPolicy(ids,choices);
     }
-    String model(){return vault.current().optString("vision");}
-    String specialist(String route){
-        if(!LUNA.equals(model()))return null;
+    void saveModels(String client,String[] choices)throws Exception{
         JSONObject account=vault.current();
-        if("terra".equals(route)&&account.optBoolean("terra"))return TERRA;
-        if("astra".equals(route)&&account.optBoolean("astraAvailable"))return ASTRA;
-        return null;
+        check(signedIn(account)&&client.equals(vault.selected),"Account changed. Open Models again.");
+        ModelPolicy p=policy(account);
+        check(choices.length==p.selected.length,"Invalid choices.");
+        for(int i=0;i<choices.length;i++){
+            // Defaults can include an unavailable specialist. It stays inactive
+            // until the catalog lists that exact ID. The router must be listed now.
+            boolean optional=i!=ModelPolicy.ROUTER&&(choices[i].isEmpty()||
+                p.selected[i].equals(choices[i])||ModelPolicy.DEFAULTS[i].equals(choices[i]));
+            check(p.available.contains(choices[i])||optional,
+                "Model unavailable. Open Models again.");
+        }
+        JSONObject next=new JSONObject(account.toString()).put("modelChoices",new JSONArray(Arrays.asList(choices)));
+        vault.save(client,next,true);
     }
     static final String DIRECT="chatgpt.tokens.use.direct";
     private static final int URL_FLAGS=Base64.URL_SAFE|Base64.NO_WRAP|Base64.NO_PADDING;
@@ -134,6 +152,7 @@ final class PlanLogin {
         check(!old.has("sub") || sub.equals(old.getString("sub")),"Different account. Add it separately.");
         JSONObject record=new JSONObject().put("client_id",id).put("sub",sub)
                 .put("email",claims.optString("email","ChatGPT")).put("id_token",response.getString("id_token"));
+        if(sub.equals(old.optString("sub"))&&old.has("modelChoices"))record.put("modelChoices",old.get("modelChoices"));
         update(record,response);
         vault.save(id,record,true);
         check(granted(record),"Plan usage was not authorized. Check ChatGPT settings.");
@@ -181,12 +200,12 @@ final class PlanLogin {
     void catalog(JSONObject account)throws Exception{
         check(granted(account),"Enable plan usage in ChatGPT.");
         JSONArray models=new JSONObject(http.request(CATALOG,null,account.getString("access_token"))).getJSONArray("models");
-        account.put("vision",choose(models)).put("terra",visible(models,TERRA)).put("astraAvailable",visible(models,ASTRA))
-            .put("visionVersion",4).put("catalogTime",System.currentTimeMillis());
-        account.remove("astra");
+        account.put("visionCatalog",listed(models))
+            .put("visionVersion",CATALOG_VERSION).put("catalogTime",System.currentTimeMillis());
+        for(String key:new String[]{"astra","vision","terra","astraAvailable"})account.remove(key);
         vault.save(account.getString("client_id"),account,true);
     }
-    String access()throws Exception{
+    ModelPolicy models(boolean refresh)throws Exception{
         JSONObject a=vault.current();
         check(signedIn(a),"Connect a ChatGPT plan first.");
         String id=a.getString("client_id");
@@ -197,8 +216,10 @@ final class PlanLogin {
             update(a,response);vault.save(id,a,true);
             check(granted(a),"Your account no longer allows plan usage.");
         }
-        if(a.optInt("visionVersion")!=4||!LUNA.equals(model())||System.currentTimeMillis()-a.optLong("catalogTime")>3600000)catalog(a);
-        return a.getString("access_token");
+        long age=System.currentTimeMillis()-a.optLong("catalogTime");
+        if(refresh||a.optInt("visionVersion")!=CATALOG_VERSION||a.optJSONArray("visionCatalog")==null||
+                age<0||age>3600000)catalog(a);
+        return policy(a);
     }
     boolean logout()throws Exception{
         JSONObject a=vault.current();
@@ -217,7 +238,7 @@ final class PlanLogin {
                 }catch(Exception ignored){}
             }
         }
-        for(String key:new String[]{"access_token","refresh_token","scope","expires","id_token","astra","vision","terra","astraAvailable","catalogTime"})a.remove(key);
+        for(String key:new String[]{"access_token","refresh_token","scope","expires","id_token","astra","vision","terra","astraAvailable","visionCatalog","visionVersion","catalogTime"})a.remove(key);
         vault.save(id,a,true);
         return revoked;
     }

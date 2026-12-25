@@ -319,6 +319,7 @@ final class Check extends Paper {
         System.out.println("PASS: per-note timers, both note orders, off-screen ink pixels, erase/undo revisions");
     }
     public static void main(String[] args)throws Exception{
+        ModelCheck.run();
         indexedErase();
         System.out.println("PASS: indexed erasing matches exhaustive hit tests across undo, redo and branching");
         new Check().actions();

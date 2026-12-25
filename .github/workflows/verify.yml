@@ -1,0 +1,54 @@
+name: Hitch Scroll maintenance
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 14 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name != 'schedule'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android and Rust
+        shell: pwsh
+        run: |
+          sdkmanager.bat "platforms;android-35" "build-tools;35.0.0"
+          if ($LASTEXITCODE) { throw "Android SDK setup failed" }
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          if ($LASTEXITCODE) { throw "Rust setup failed" }
+          $root = rustc +stable-x86_64-pc-windows-msvc --print sysroot
+          "RUST_SYSROOT=$root" >> $env:GITHUB_ENV
+          python -m pip install --only-binary=:all: unicorn==2.1.4 pyelftools==0.33
+      - name: Test and build with a disposable signing key
+        run: python factory.py
+      - name: Record checks
+        run: Get-Content build/verification.json >> $env:GITHUB_STEP_SUMMARY
+  notices:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check public OpenAI retirement tables for the shipped defaults
+        run: python3 model_watch.py

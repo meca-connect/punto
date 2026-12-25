@@ -1,8 +1,9 @@
 """Create only the local source archive. No device operations."""
 from pathlib import Path
 import os,zipfile
+from factory import sources
 os.chdir(Path(__file__).resolve().parent)
-include=[Path(n) for n in ['README.md','HANDOFF.md','NOTES.md','FORMAT.md','build.py','AndroidManifest.xml','Install on Nomad.cmd','Try on Windows.cmd','install.py','.gitignore','.gitattributes','package_source.py']]+[p for d in ['src','res','tests'] for p in Path(d).rglob('*') if p.is_file() and p.suffix in ('.java','.xml','.rs','.py')]
+include=list(sources())
 with zipfile.ZipFile('dist/Punto-source.zip','w',zipfile.ZIP_DEFLATED) as z:
  for p in sorted(include):z.write(p,'Punto/'+p.as_posix())
 with zipfile.ZipFile('dist/Punto-source.zip') as z:

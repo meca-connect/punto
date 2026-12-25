@@ -1,6 +1,10 @@
-# Hitch Scroll 0.8.12 handoff
+# Hitch Scroll 0.8.13 handoff
 
 ## Current milestone
+
+Models is available in the account menu and Summary → More. PlanLogin refreshes the signed-in catalog on open and caches it for up to an hour during reads. Version 5 replaces the old per-model availability flags. The three selections live in the encrypted account record. Missing routers block image submission. Specialist IDs can be disabled or replaced. Unknown IDs omit reasoning effort. No stored note needs migration.
+
+Run python factory.py for isolated checks. See [Maintenance](MAINTENANCE.md) for CI, the weekly public retirement check and the model upgrade procedure. The device suite exercises picker persistence with a simulated account. Real model quality requires a separate test with shareable writing.
 
 The Nomad handwriting keyboard was recognizing strokes without showing live ink. WetInk now masks the canvas with a replaceable display-sized exclusion on focus loss. If the eraser was active, it also clears the firmware mute after covering the canvas. Preserve this order. The keyboard sets its own writing area. The canvas reclaims its previous pen or eraser mode on focus return.
 
@@ -22,7 +26,7 @@ All recognition routes share the same casing guidance for ambiguous handwriting.
 
 The writing area fills the space below the toolbar. Handwriting transcription lives in Summary and Markdown. The T control and separate transcript strip have been removed. Recognized diagrams also appear in Summary.
 
-Luna makes the routing decision in the initial full recognition response. Available specialists get the same images once. Diagram data uses indexed nodes and connections. Local drawing and Mermaid export use the same validated structure. The original pen strokes stay in the scroll and PDF. Existing scans keep their revision. Manually refresh an old drawing to recognize it.
+The selected router makes the routing decision in the initial full recognition response. Available specialists get the same images once. Diagram data uses indexed nodes and connections. Local drawing and Mermaid export use the same validated structure. The original pen strokes stay in the scroll and PDF. Existing scans keep their revision. Manually refresh an old drawing to recognize it.
 
 The portrait window keeps the toolbar at a fixed physical edge. TurningBody rotates its contents and measures them at the new width. The writing toolbar is a separate view. The rail, paper and full-screen reader bodies turn with the device. Tests send synthetic physical pen and finger events at all four angles and compare their coordinates to rendered ink.
 
@@ -42,7 +46,7 @@ The Nomad prototype is now Hitch Scroll. Keep the package ID `mx.punto`, the exi
 - The dot-grid canvas scrolls vertically. The right thumb follows active content. The bottom-left bubble shows the insight count. See [controls](README.md#controls).
 - Text blocks use the same undo history as strokes. The eraser targets pen strokes. Tap text to edit or delete it. On-screen editing uses a dialog. Physical keyboard events start a new block.
 - The Markdown tab combines current documents from active scrolls. Each scroll retains its own question cards, dates, summary, insights, actions and history. An erasure clears the current generated document until a fresh read. Older snapshots can still contain removed material.
-- Recognition requires a visible GPT-6 Luna model. It uses reasoning effort none. Terra gets low effort for visual problems, Astra medium for complex reasoning. The footer shows models contacted, fallback and combined tokens when available. Tests use a mock catalog and simulated replies. Live model availability, usage, routing quality and latency depend on the connected account and notes.
+- The default router is GPT-6 Luna with reasoning effort none. Terra gets low effort for visual problems, Astra medium for complex reasoning. The footer shows models contacted, fallback and combined tokens when available. Tests use a mock catalog and simulated replies. Live model availability, usage, routing quality and latency depend on the connected account and notes.
 - [Version 3](FORMAT.md) writes a relative Markdown reference alongside the ink. Earlier formats upgrade on save. Old releases cannot read version 3. Keep all three files together after a folder export.
 
 ## Verification

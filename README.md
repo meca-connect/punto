@@ -1,4 +1,4 @@
-# Hitch Scroll 0.8.12
+# Hitch Scroll 0.8.13
 
 A continuous dot-grid notebook for the Supernote Nomad. Write with the pen, smudge to erase, and scroll vertically with two fingers. Typed text works offline. Connecting a ChatGPT plan adds summaries, dates, tasks and question cards.
 
@@ -65,7 +65,19 @@ PDFs contain the title and active writing on portrait sheets. The editable file 
 
 When connected, editing a scroll, scrolling down or requesting its summary can send cropped images of the scroll's entire active ink to OpenAI, including typed text and off-screen handwriting. Long scrolls use multiple requests. Opening the gallery alone does not scan an entire library. Offline edits wait for connectivity. Leaving the app pauses updates. A request already submitted may still count. Do not connect if you need fully offline notes.
 
-Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) reads each batch and chooses whether to use its own result, ask [Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) for visual interpretation or ask [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) for complex reasoning. The second request sends the same images again and may use more plan allowance. If the selected specialist is unavailable or fails, the app can use Luna’s complete response. Without Luna, automatic recognition is unavailable. The summary footer lists the models contacted and combined input and output tokens when reported for every request. These counts describe that read only. They do not measure the remaining plan allowance. Availability depends on the account. No API key is needed.
+Hitch Scroll uses [ChatGPT plan sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [streamed Responses](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) with storage disabled for the request. No API key is needed.
+
+**Summary → More → Models** queries the current account's model list. You can also open Models from the ChatGPT account menu. Pick a model for each role and tap Save. Choices apply to the next read across that account’s scrolls. Tap Defaults then Save to reset.
+
+| Role | Default | When used |
+| --- | --- | --- |
+| Router | gpt-6-luna | Reads each batch and decides whether another pass would help. |
+| Visual | gpt-6.1-terra | Diagrams, tricky layouts or ambiguous writing. |
+| Reasoning | gpt-6.3-astra | Multi-step problems or interacting constraints. |
+
+Choose **Off** for both specialists for a single pass. Only one extra read per batch is possible. It sends the same images again and may use more plan allowance. An unavailable or failed specialist leaves the router’s answer in place. An unavailable router requires a new selection. The catalog can include models whose image support is unknown. Test new choices with a disposable scroll.
+
+The summary footer shows the models contacted and total tokens when every request reports them. Those counts apply to that read. See [Maintenance](MAINTENANCE.md) for release verification and the weekly retirement check.
 
 Ink, checkmarks and snapshot history stay in private app storage. Signing out preserves local data. The app uses Android Keystore to protect account credentials. Network and Wi-Fi permissions support sign-in, recognition and the offline indicator. There is no microphone, USB sharing service or desktop relay.
 

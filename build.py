@@ -13,9 +13,9 @@ def setting(key, default):
 jdk = setting('JAVA_HOME',next((tools/'java').glob('jdk*'), tools/'jdk'))
 sdk = setting('ANDROID_HOME',tools)
 bt = sdk/'build-tools/35.0.0'
-if not bt.exists(): bt = tools/'android-15'
+if not bt.exists(): bt = sdk/'android-15'
 platform = sdk/'platforms/android-35/android.jar'
-if not platform.exists(): platform = tools/'android-35/android.jar'
+if not platform.exists(): platform = sdk/'android-35/android.jar'
 rust = setting('RUST_SYSROOT',tools/'rust')
 os.environ['PATH']=str(rust/'bin')+os.pathsep+str(jdk/'bin')+os.pathsep+os.environ['PATH']
 java, javac = jdk/'bin/java.exe',jdk/'bin/javac.exe'
@@ -41,7 +41,7 @@ def tests():
     classes.mkdir(exist_ok=True)
     run(javac,'-encoding','UTF-8','-d',classes,'src/Ink.java','src/Paper.java','src/Viewport.java',
         'src/Rub.java','src/Scroll.java','src/Vector.java','src/InkRegions.java',
-        'src/UpdateQueue.java',*sorted(Path('tests').glob('*.java')))
+        'src/UpdateQueue.java','src/ModelPolicy.java',*sorted(Path('tests').glob('*.java')))
     run(java,'-Djava.awt.headless=true','-Djava.library.path=build/lib/host','-ea','-cp',classes,'mx.punto.Check')
 def apk():
     abis={'arm64-v8a':'aarch64-linux-android','armeabi-v7a':'armv7-linux-androideabi','x86_64':'x86_64-linux-android'}

@@ -6,6 +6,7 @@ import org.json.*;
 import java.util.*;
 import static mx.punto.PanelSmoke.ok;
 import static mx.punto.PlanLogin.*;
+import static mx.punto.ModelPolicy.*;
 
 final class DiagramSmoke extends PlanHttp {
     final ArrayList<String> calls=new ArrayList<>();
@@ -27,13 +28,15 @@ final class DiagramSmoke extends PlanHttp {
             &&prompt.contains("case-sensitive identifiers"),"selective casing on "+model);
         if(calls.isEmpty()){
             firstInput=images;
-            ok(LUNA.equals(model)&&data.getString("instructions").contains("route=terra"),"Luna decides");
-        }else ok(firstInput.equals(images),"same cropped images");
+            ok(prompt.contains("route=visual")&&prompt.contains("route=reasoning"),"only router decides");
+        }else ok(firstInput.equals(images)&&!prompt.contains("route="),"same images, no recursion");
+        ok(data.getBoolean("stream")&&!data.getBoolean("store"),"ChatGPT plan stream");
+        if(model.equals("fixture-future"))ok(!data.has("reasoning"),"unknown model uses its defaults");
         calls.add(model);
         lastUsage=new JSONObject().put("input_tokens",80).put("output_tokens",20);
         if(fail&&calls.size()>1)return "{\"summary\":\"partial\"}";
         return ActionPages.blank().put("transcript","Hitch Scroll").put("summary",model)
-            .put("route",calls.size()==1?route:"astra").put("diagrams",new JSONArray().put(diagram())).toString();
+            .put("route",calls.size()==1?route:"reasoning").put("diagrams",new JSONArray().put(diagram())).toString();
     }
     JSONObject test(PlanVault vault,ActionPages scan,String decision,String... expected)throws Exception{
         route=decision;calls.clear();
@@ -46,11 +49,13 @@ final class DiagramSmoke extends PlanHttp {
     }
     static void run(Notebook owner)throws Exception{
         JSONArray catalog=new JSONArray("[{\"slug\":\"gpt-6.3-astra\",\"visibility\":\"list\"},{\"slug\":\"gpt-6-luna\",\"visibility\":\"hide\"}]");
-        try{choose(catalog);throw new AssertionError("hidden router");}catch(Problem expected){}
+        catalog.put(new JSONObject().put("slug",TERRA).put("visibility","list")
+            .put("input_modalities",new JSONArray().put("text")));
+        ok(listed(catalog).length()==1&&listed(catalog).getString(0).equals(ASTRA),"skip hidden and text-only");
         PlanVault vault=new PlanVault(owner);
         vault.selected="fixture";
-        JSONObject profile=new JSONObject().put("vision",LUNA).put("terra",true).put("astraAvailable",true)
-            .put("visionVersion",4).put("catalogTime",System.currentTimeMillis()).put("client_id","fixture")
+        JSONObject profile=new JSONObject().put("visionCatalog",new JSONArray(Arrays.asList(LUNA,TERRA,ASTRA)))
+            .put("visionVersion",CATALOG_VERSION).put("catalogTime",System.currentTimeMillis()).put("client_id","fixture")
             .put("scope",DIRECT).put("access_token","probe").put("expires",System.currentTimeMillis()+600000);
         vault.accounts.put(vault.selected,profile);
         Ink.Page page=new Ink.Page();
@@ -58,14 +63,24 @@ final class DiagramSmoke extends PlanHttp {
         stroke.input(100,100,.5f,false);stroke.input(260,180,.5f,true);page.commit(stroke);
         ActionPages scan=new ActionPages(page);
         DiagramSmoke h=new DiagramSmoke();
-        h.test(vault,scan,"luna",LUNA);
+        h.test(vault,scan,"keep",LUNA);
         h.test(vault,scan,"arbitrary-model",LUNA);
-        h.test(vault,scan,"astra",LUNA,ASTRA);
-        JSONObject doc=h.test(vault,scan,"terra",LUNA,TERRA);
-        profile.put("astraAvailable",false);
-        ok(h.test(vault,scan,"astra",LUNA).optBoolean("fallback"),"unavailable specialist");
+        h.test(vault,scan,"reasoning",LUNA,ASTRA);
+        JSONObject doc=h.test(vault,scan,"visual",LUNA,TERRA);
+        profile.put("visionCatalog",new JSONArray(Arrays.asList(LUNA,TERRA)));
+        ok(h.test(vault,scan,"reasoning",LUNA).optBoolean("fallback"),"unavailable specialist");
         h.fail=true;
-        ok(h.test(vault,scan,"terra",LUNA,TERRA).optBoolean("fallback"),"incomplete specialist");
+        ok(h.test(vault,scan,"visual",LUNA,TERRA).optBoolean("fallback"),"incomplete specialist");
+        h.fail=false;
+        profile.put("modelChoices",new JSONArray(Arrays.asList("fixture-future",LUNA,"")));
+        try{h.test(vault,scan,"visual");throw new AssertionError("missing router");}
+        catch(Problem expected){ok(h.calls.isEmpty(),"missing router sends no ink");}
+        profile.getJSONArray("visionCatalog").put("fixture-future");
+        h.test(vault,scan,"visual","fixture-future",LUNA);
+        h.test(vault,scan,"reasoning","fixture-future");
+        h.test(vault,scan,ASTRA,"fixture-future");
+        profile.getJSONArray("modelChoices").put(1,"fixture-future");
+        h.test(vault,scan,"visual","fixture-future");
         Diagram.collect(doc,new JSONArray().put(diagram()).put(diagram().put("region",3)),0,1);
         JSONArray graphs=doc.getJSONArray("diagrams");
         ok(graphs.length()==1&&graphs.getJSONObject(0).getJSONArray("edges").length()==3,"bounded graph");
